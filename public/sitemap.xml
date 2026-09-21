@@ -2,9 +2,15 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://rajkushwaha0.github.io/Personal-Blogs-Website-/</loc>
-    <lastmod>2026-09-17</lastmod>
+    <lastmod>2026-09-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://rajkushwaha0.github.io/Personal-Blogs-Website-/posts/we-had-15-users-and-our-ai-pipeline-started-falling-apart</loc>
+    <lastmod>2026-09-21</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://rajkushwaha0.github.io/Personal-Blogs-Website-/posts/how-google-docs-works-real-time-collaboration</loc>

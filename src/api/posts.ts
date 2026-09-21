@@ -14,6 +14,8 @@ export type ComingSoonSeries = {
 
 // Dynamic import loaders: enables on-demand code splitting and true lazy loading for each post
 const postLoaders: Record<string, () => Promise<Record<string, unknown>>> = {
+  'we-had-15-users-and-our-ai-pipeline-started-falling-apart': () =>
+    import('../data/posts/fifteenUsersAiPipeline'),
   'how-google-docs-works-real-time-collaboration': () =>
     import('../data/posts/howGoogleDocsWorks'),
   'streaming-llm-tokens-without-melting-your-servers': () =>

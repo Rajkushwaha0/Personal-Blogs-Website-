@@ -2,6 +2,15 @@ import type { PostSummary } from '../../types/post'
 
 export const postSummaries: PostSummary[] = [
   {
+    slug: 'we-had-15-users-and-our-ai-pipeline-started-falling-apart',
+    title: 'We Had 15 Users and Our AI Pipeline Started Falling Apart',
+    date: '2026-09-21',
+    excerpt:
+      'How a 186-image campaign forced me to rethink concurrency, fairness, retries, and time-to-first-value.',
+    status: 'published',
+    tags: ['ai', 'pipelines', 'architecture', 'system-design', 'redis', 'queues'],
+  },
+  {
     slug: 'how-google-docs-works-real-time-collaboration',
     title: 'How Real-Time Collaboration Works: Designing a Google Docs-Style Editor',
     date: '2026-09-17',

@@ -1,8 +1,11 @@
 import { useEffect, useState, useMemo } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { getComingSoonSeries, getPosts } from '../api/posts'
 import type { ComingSoonSeries } from '../api/posts'
 import { PostCard } from '../components/PostCard'
 import type { PostSummary } from '../types/post'
+import { AUTHOR, SOCIAL_LINKS } from '../data/site'
+import { SocialIcon } from '../components/SocialIcon'
 import { useDebounce } from '../utils/timing'
 
 export function HomePage() {
@@ -12,7 +15,12 @@ export function HomePage() {
 
   // Search and Tag Filter States
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedTag, setSelectedTag] = useState<string | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const selectedTag = searchParams.get('tag')
+  const setSelectedTag = (next: string | null | ((prev: string | null) => string | null)) => {
+    const value = typeof next === 'function' ? next(selectedTag) : next
+    setSearchParams(value ? { tag: value } : {}, { replace: true })
+  }
 
   // Debounce the search input by 180ms to avoid re-rendering on every single keystroke
   const debouncedSearch = useDebounce(searchQuery, 180)
@@ -76,13 +84,42 @@ export function HomePage() {
 
   return (
     <section className="home">
-      <div className="home-intro">
-        <h1>Writing</h1>
-        <p>
-          Deep dives on system design, high-level and low-level architecture,
-          and backend engineering. Pick a post to start reading.
+      <div className="home-hero">
+        <p className="home-eyebrow">{AUTHOR.role} · writing in public</p>
+        <h1>
+          Hi, I’m Raj. I write about the parts of backend systems that break.
+        </h1>
+        <p className="home-lede">
+          Queues, workers, schedulers, streaming, and the failure handling around them. Every post starts from a
+          real production problem, then walks through the design, the trade-offs, and the numbers.
         </p>
+        <div className="home-hero-actions">
+          <Link to="/posts/welcome-to-raj-blogs" className="btn-primary">
+            Start here
+          </Link>
+          <a href="#posts" className="btn-ghost">
+            Browse posts
+          </a>
+          <ul className="home-hero-links" aria-label="Profile links">
+            {SOCIAL_LINKS.map((link) => (
+              <li key={link.id}>
+                <a
+                  href={link.href}
+                  aria-label={link.label}
+                  title={link.label}
+                  {...(link.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                >
+                  <SocialIcon id={link.id} />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
+
+      <h2 id="posts" className="home-section-title">
+        Posts
+      </h2>
 
       {/* Instant Search & Topic Index Bar */}
       <div className="search-filter-bar">
@@ -90,7 +127,7 @@ export function HomePage() {
           <input
             type="search"
             className="search-input"
-            placeholder="Search articles by title, topic, or keyword (e.g. 'OT', 'CRDT', 'streaming')..."
+            placeholder="Search posts: queues, streaming, OT, logging…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             aria-label="Search posts"

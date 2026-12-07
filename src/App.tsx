@@ -59,6 +59,14 @@ export default function App() {
               </Suspense>
             }
           />
+          <Route
+            path="posts/:slug/"
+            element={
+              <Suspense fallback={<div className="page-loading-skeleton" />}>
+                <PostPage />
+              </Suspense>
+            }
+          />
         </Route>
       </Routes>
     </BrowserRouter>

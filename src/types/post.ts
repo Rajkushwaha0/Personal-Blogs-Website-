@@ -11,12 +11,45 @@ export type PostSummary = {
   tags?: string[]
 }
 
+export type DiagramId =
+  | 'llm-localhost-vs-production'
+  | 'llm-proxy-buffering'
+  | 'llm-backpressure-flow'
+  | 'docs-zero-latency-typing'
+  | 'docs-collaboration-strategies'
+  | 'docs-ot-sequence'
+  | 'dag-failure-timeline'
+  | 'dag-failure-recovery'
+  | 'log-incident'
+  | 'log-unstructured-vs-structured'
+  | 'log-request-lifecycle'
+  | 'media-architecture'
+  | 'media-parallel-workers'
+  | 'users-burst-90'
+
+export type DemoId =
+  | 'dag-counter'
+  | 'llm-backpressure'
+  | 'fair-scheduler'
+  | 'ot-playground'
+  | 'log-explorer'
+  | 'media-stage-walker'
+
+export type CalloutTone = 'insight' | 'warning' | 'tip'
+
 export type PostContentBlock =
   | { type: 'paragraph'; text: string }
   | { type: 'heading'; text: string; level?: 2 | 3 }
   | { type: 'list'; items: string[]; ordered?: boolean }
-  | { type: 'callout'; title: string; text: string }
-  | { type: 'image'; src: string; alt: string; caption?: string }
+  | { type: 'callout'; title: string; text: string; tone?: CalloutTone }
+  | {
+      type: 'image'
+      src: string
+      alt: string
+      caption?: string
+      width?: number
+      height?: number
+    }
   | {
       type: 'table'
       headers: string[]
@@ -29,6 +62,8 @@ export type PostContentBlock =
       language?: string
       caption?: string
     }
+  | { type: 'diagram'; id: DiagramId; caption?: string }
+  | { type: 'interactive'; id: DemoId; caption?: string }
 
 export type Post = PostSummary & {
   content: string | PostContentBlock[]

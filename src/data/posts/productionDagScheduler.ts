@@ -99,11 +99,10 @@ export const productionDagSchedulerPost: Post = {
       text: 'CPU sits at 100%. Mongo melts. The entire platform stops — not because one model timed out, but because the control plane scanned the world every tick.',
     },
     {
-      type: 'image',
-      src: 'blog/production-ready-dag-task-scheduler/failure-timeline.png',
-      alt: 'Timeline of escalating production failures from day 1 through day 60: happy path, duplicate billing, early video, cyclic wait, and full-graph scan outage',
+      type: 'diagram',
+      id: 'dag-failure-timeline',
       caption:
-        'Same feature. Five weeks. The failures escalate until the platform itself becomes the bottleneck.',
+        'Same feature. Two months. The failures escalate until the platform itself becomes the bottleneck.',
     },
     {
       type: 'callout',
@@ -121,7 +120,7 @@ export const productionDagSchedulerPost: Post = {
     },
     {
       type: 'image',
-      src: 'blog/production-ready-dag-task-scheduler/linear-vs-dag.png',
+      src: 'blog/production-ready-dag-task-scheduler/linear-vs-dag.webp',
       alt: 'Side-by-side comparison of a linear queue chain versus a dependency DAG with prompt fanning out to two images that converge into video then audio',
       caption:
         'Left: delivery. Right: execution rules. Only one of these knows when Video is allowed to start.',
@@ -195,7 +194,7 @@ export const productionDagSchedulerPost: Post = {
     },
     {
       type: 'image',
-      src: 'blog/production-ready-dag-task-scheduler/workflow-dag.png',
+      src: 'blog/production-ready-dag-task-scheduler/workflow-dag.webp',
       alt: 'Workflow DAG showing a prompt task fanning out to two image tasks that converge into video generation and then audio generation',
       caption:
         'Same product feature as the PM asked for — now drawn as execution rules, not a to-do list.',
@@ -235,6 +234,12 @@ export const productionDagSchedulerPost: Post = {
       text: 'Good schedulers are event-driven. Completed parents wake children. Polling the entire graph to discover ready work is how day 60 happens.',
     },
     {
+      type: 'interactive',
+      id: 'dag-counter',
+      caption:
+        'Claim and complete tasks. Watch Video’s counter go 2 → 1 → 0 only when both images finish, then try a worker crash and a duplicate message.',
+    },
+    {
       type: 'paragraph',
       text: 'Store edges once — typically as `dependsOn` on the child — and discover dependents with a reverse index on completion. Avoid a duplicated `children` array that drifts from reality. Keep payloads small: media travels as references (`fromTasks`), not as megabytes copied through every hop. The queue message stays tiny — usually `{ taskId }` — and workers re-read truth from the database after claiming.',
     },
@@ -263,7 +268,7 @@ export const productionDagSchedulerPost: Post = {
     },
     {
       type: 'image',
-      src: 'blog/production-ready-dag-task-scheduler/scheduler-architecture.png',
+      src: 'blog/production-ready-dag-task-scheduler/scheduler-architecture.webp',
       alt: 'Scheduler architecture showing the workflow API, DAG validator, MongoDB tasks and outbox, outbox publisher, SQS, stateless workers, dependency resolver, retry scheduler, dead-letter queue, and lease reconciler',
       caption:
         'Control plane for eligibility and wake-ups. Data plane for bytes. The queue is a signal, not the source of truth.',
@@ -295,12 +300,58 @@ export const productionDagSchedulerPost: Post = {
       text: 'The claim mints an `attemptId` and `leaseExpiresAt`. Completion is also CAS: only the matching attempt may finalize. Second delivery with a stale attempt is a no-op.',
     },
     {
+      type: 'code',
+      language: 'typescript',
+      caption: 'Claim, complete, and wake children: each step is one conditional update (MongoDB shown)',
+      code: `// CLAIM: succeeds for exactly one worker. The loser gets null and exits.
+const attemptId = randomUUID()
+const claimed = await tasks.findOneAndUpdate(
+  { _id: taskId, status: 'READY' },
+  {
+    $set: { status: 'RUNNING', attemptId, leaseExpiresAt: new Date(Date.now() + LEASE_MS) },
+    $inc: { attempts: 1 },
+  },
+  { returnDocument: 'after' },
+)
+if (!claimed) return // someone else owns it, or it is no longer READY
+
+// ... call the provider, store the output in object storage, get outputRef ...
+
+// COMPLETE + WAKE CHILDREN + OUTBOX: one transaction, all or nothing.
+await session.withTransaction(async () => {
+  // Only the attempt that still owns the task may finish it.
+  const done = await tasks.updateOne(
+    { _id: taskId, status: 'RUNNING', attemptId },
+    { $set: { status: 'COMPLETED', outputRef } },
+    { session },
+  )
+  if (done.modifiedCount === 0) return // lease expired, another attempt took over
+
+  for (const childId of childIds) {
+    // Atomic decrement. Only the update that observes 1 -> 0 makes the child READY.
+    const child = await tasks.findOneAndUpdate(
+      { _id: childId, status: 'WAITING' },
+      { $inc: { remainingDependencies: -1 } },
+      { returnDocument: 'after', session },
+    )
+    if (child?.remainingDependencies === 0) {
+      await tasks.updateOne({ _id: childId }, { $set: { status: 'READY' } }, { session })
+      await outbox.insertOne({ taskId: childId, sent: false }, { session })
+    }
+  }
+})`,
+    },
+    {
+      type: 'paragraph',
+      text: 'Two practical notes. MongoDB multi-document transactions require a replica set (or a sharded cluster), so a standalone dev instance will not run the completion step above. And for a hot parent with a huge number of children, loop over them in bounded batches, one transaction per batch, instead of one giant transaction.',
+    },
+    {
       type: 'paragraph',
       text: 'Think of a lease like renting a parking spot. You own it until the timer expires. If you disappear, the spot becomes free. A reconciler returns expired `RUNNING` tasks to READY (or fails them by policy). SQS visibility timeout is a delivery hint. The lease is ownership.',
     },
     {
       type: 'image',
-      src: 'blog/production-ready-dag-task-scheduler/task-state-and-lease.png',
+      src: 'blog/production-ready-dag-task-scheduler/task-state-and-lease.webp',
       alt: 'Task lifecycle state machine with lease annotations covering waiting on dependencies, ready, running, waiting retry, completed, failed, and cancelled states',
       caption:
         'Happy path and retry path share one idea: claim with an attempt, finish only if that attempt still owns the task.',
@@ -350,7 +401,7 @@ export const productionDagSchedulerPost: Post = {
     },
     {
       type: 'image',
-      src: 'blog/production-ready-dag-task-scheduler/atomic-completion-outbox.png',
+      src: 'blog/production-ready-dag-task-scheduler/atomic-completion-outbox.webp',
       alt: 'Sequence diagram of task completion inside one transaction: verify attempt, store output, mark completed, decrement child dependency counters, insert outbox event, then publish to SQS',
       caption:
         'Completion and child wake-up commit together. Publishing happens after the commit, from the outbox.',
@@ -370,9 +421,8 @@ export const productionDagSchedulerPost: Post = {
       text: 'Transient failures (timeouts, rate limits, overload) retry with exponential backoff plus jitter. Permanent failures exhaust the budget and go to a DLQ for humans. Descendants need an explicit product choice: fail-fast (skip the subgraph so billing settles) or park-and-replay (leave children waiting until an operator retries the failed ancestor).',
     },
     {
-      type: 'image',
-      src: 'blog/production-ready-dag-task-scheduler/failure-retry-recovery.png',
-      alt: 'Failure and recovery paths showing worker crash redelivery, expired lease reconciliation, transient failure backoff, exhausted retry budget routing to a dead-letter queue, and descendant policy choices',
+      type: 'diagram',
+      id: 'dag-failure-recovery',
       caption:
         'Different failures need different mechanisms. One retry loop cannot cover all of them.',
     },
@@ -438,7 +488,7 @@ export const productionDagSchedulerPost: Post = {
     },
     {
       type: 'image',
-      src: 'blog/production-ready-dag-task-scheduler/scale-envelope.png',
+      src: 'blog/production-ready-dag-task-scheduler/scale-envelope.webp',
       alt: 'Capacity planning infographic for one million tasks per day showing arrival rate, burst rate, Little’s Law concurrency, dependency edge update rate, hot fan-out warning, and storage estimate',
       caption:
         'Task count is vanity. Runtime, fan-out, and provider quotas set capacity.',

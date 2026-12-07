@@ -1,12 +1,19 @@
 import { useEffect, useState, useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getPostBySlug } from '../api/posts'
-import { TableOfContents } from '../components/TableOfContents'
+import { AuthorCard } from '../components/AuthorCard'
 import { BackToTop } from '../components/BackToTop'
-import type { Post, PostContentBlock } from '../types/post'
+import { ContentBlock } from '../components/blocks/ContentBlock'
+import { InlineText } from '../components/blocks/InlineText'
+import { PostNav } from '../components/PostNav'
+import { ShareBar } from '../components/ShareBar'
+import { TableOfContents } from '../components/TableOfContents'
+import { AUTHOR, DEFAULT_OG_IMAGE, SITE_URL, ogImageUrl, postUrl } from '../data/site'
+import type { Post } from '../types/post'
 import { getCachedPost } from '../utils/prefetch'
-import { slugifyHeading } from '../utils/slugify'
+import { getReadingMinutes } from '../utils/readingTime'
 import { useRafThrottle } from '../utils/timing'
+import '../styles/post.css'
 
 function formatDate(iso: string) {
   return new Date(iso + 'T00:00:00').toLocaleDateString('en-US', {
@@ -16,136 +23,20 @@ function formatDate(iso: string) {
   })
 }
 
-function InlineText({ text }: { text: string }) {
-  return text.split(/(`[^`]+`)/g).map((part, index) =>
-    part.startsWith('`') && part.endsWith('`') ? (
-      <code key={`${part}-${index}`}>{part.slice(1, -1)}</code>
-    ) : (
-      part
-    ),
-  )
-}
-
-function ContentBlock({ block }: { block: PostContentBlock }) {
-  switch (block.type) {
-    case 'heading': {
-      const id = slugifyHeading(block.text)
-      if (block.level === 3) {
-        return (
-          <h3 id={id} className="post-subsection-heading">
-            <a href={`#${id}`} className="heading-anchor" aria-hidden="true">
-              #
-            </a>
-            {block.text}
-          </h3>
-        )
-      }
-      return (
-        <h2 id={id} className="post-section-heading">
-          <a href={`#${id}`} className="heading-anchor" aria-hidden="true">
-            #
-          </a>
-          {block.text}
-        </h2>
-      )
-    }
-    case 'paragraph':
-      return (
-        <p>
-          <InlineText text={block.text} />
-        </p>
-      )
-    case 'list': {
-      const List = block.ordered ? 'ol' : 'ul'
-      return (
-        <List>
-          {block.items.map((item) => (
-            <li key={item}>
-              <InlineText text={item} />
-            </li>
-          ))}
-        </List>
-      )
-    }
-    case 'callout':
-      return (
-        <aside className="post-callout">
-          <strong>{block.title}</strong>
-          <p>
-            <InlineText text={block.text} />
-          </p>
-        </aside>
-      )
-    case 'image':
-      return (
-        <figure className="post-figure">
-          <img
-            src={`${import.meta.env.BASE_URL}${block.src}`}
-            alt={block.alt}
-            loading="lazy"
-            decoding="async"
-          />
-          {block.caption && <figcaption>{block.caption}</figcaption>}
-        </figure>
-      )
-    case 'table':
-      return (
-        <figure className="post-table-wrap">
-          <div className="post-table-scroll">
-            <table className="post-table">
-              <thead>
-                <tr>
-                  {block.headers.map((header) => (
-                    <th key={header} scope="col">
-                      <InlineText text={header} />
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {block.rows.map((row, rowIndex) => (
-                  <tr key={`${row[0] ?? 'row'}-${rowIndex}`}>
-                    {row.map((cell, cellIndex) => (
-                      <td key={`${cellIndex}-${cell}`}>
-                        <InlineText text={cell} />
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {block.caption && <figcaption>{block.caption}</figcaption>}
-        </figure>
-      )
-    case 'code':
-      return (
-        <figure className="post-code-wrap">
-          {block.caption && (
-            <figcaption className="post-code-caption">{block.caption}</figcaption>
-          )}
-          <pre className="post-code-block" data-language={block.language ?? 'text'}>
-            <code>{block.code}</code>
-          </pre>
-        </figure>
-      )
-  }
-}
+const DEFAULT_TITLE = "Raj's Blogs — Backend Engineering & System Architecture"
+const DEFAULT_DESC =
+  "Raj's Blogs — deep dives on distributed systems, queues, media and AI pipelines, collaborative editing, and backend engineering."
 
 function usePostSeo(post: Post | null) {
   useEffect(() => {
     if (!post) return
 
-    const defaultTitle = "Raj's Blogs — Backend Engineering & System Architecture"
-    const defaultDesc =
-      "Raj's Blogs — deep dives on distributed systems, collaborative editing architectures (OT/CRDT), zero-downtime migrations, and backend engineering."
-    const defaultCanonical = 'https://rajkushwaha0.github.io/Personal-Blogs-Website-/'
-    const postUrl = `https://rajkushwaha0.github.io/Personal-Blogs-Website-/posts/${post.slug}`
+    const url = postUrl(post.slug)
+    const image = ogImageUrl(post.slug)
+    const title = `${post.title} — Raj's Blogs`
 
-    // 1. Update Title
-    document.title = `${post.title} — Raj's Blogs`
+    document.title = title
 
-    // 2. Helper to set/create meta tags
     const setMeta = (name: string, content: string, attr: 'name' | 'property' = 'name') => {
       let el = document.querySelector<HTMLMetaElement>(`meta[${attr}="${name}"]`)
       if (!el) {
@@ -157,23 +48,24 @@ function usePostSeo(post: Post | null) {
     }
 
     setMeta('description', post.excerpt)
-    setMeta('og:title', `${post.title} — Raj's Blogs`, 'property')
+    setMeta('og:title', title, 'property')
     setMeta('og:description', post.excerpt, 'property')
-    setMeta('og:url', postUrl, 'property')
+    setMeta('og:url', url, 'property')
     setMeta('og:type', 'article', 'property')
-    setMeta('twitter:title', `${post.title} — Raj's Blogs`)
+    setMeta('og:image', image, 'property')
+    setMeta('twitter:card', 'summary_large_image')
+    setMeta('twitter:title', title)
     setMeta('twitter:description', post.excerpt)
+    setMeta('twitter:image', image)
 
-    // 3. Update Canonical Link
     let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
     if (!canonical) {
       canonical = document.createElement('link')
       canonical.setAttribute('rel', 'canonical')
       document.head.appendChild(canonical)
     }
-    canonical.setAttribute('href', postUrl)
+    canonical.setAttribute('href', url)
 
-    // 4. Inject Schema.org BlogPosting JSON-LD
     const jsonLdId = 'post-jsonld-schema'
     let scriptEl = document.getElementById(jsonLdId) as HTMLScriptElement | null
     if (!scriptEl) {
@@ -182,47 +74,34 @@ function usePostSeo(post: Post | null) {
       scriptEl.type = 'application/ld+json'
       document.head.appendChild(scriptEl)
     }
-
-    const schemaData = {
+    scriptEl.textContent = JSON.stringify({
       '@context': 'https://schema.org',
       '@type': 'BlogPosting',
       headline: post.title,
       description: post.excerpt,
+      image,
       datePublished: post.date,
       dateModified: post.date,
-      mainEntityOfPage: {
-        '@type': 'WebPage',
-        '@id': postUrl,
-      },
-      author: {
-        '@type': 'Person',
-        name: 'Raj Kushwaha',
-        jobTitle: 'Backend Engineer',
-        url: 'https://www.linkedin.com/in/raj-kushwaha-92611b20a/',
-      },
-      publisher: {
-        '@type': 'Person',
-        name: 'Raj Kushwaha',
-      },
+      mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+      author: { '@type': 'Person', name: AUTHOR.name, jobTitle: AUTHOR.role, url: AUTHOR.linkedin },
+      publisher: { '@type': 'Person', name: AUTHOR.name },
       keywords: (post.tags ?? []).join(', '),
-    }
-    scriptEl.textContent = JSON.stringify(schemaData)
+    })
 
     return () => {
-      document.title = defaultTitle
-      setMeta('description', defaultDesc)
-      setMeta('og:title', defaultTitle, 'property')
-      setMeta('og:description', defaultDesc, 'property')
-      setMeta('og:url', defaultCanonical, 'property')
+      document.title = DEFAULT_TITLE
+      setMeta('description', DEFAULT_DESC)
+      setMeta('og:title', DEFAULT_TITLE, 'property')
+      setMeta('og:description', DEFAULT_DESC, 'property')
+      setMeta('og:url', SITE_URL, 'property')
       setMeta('og:type', 'website', 'property')
-      setMeta('twitter:title', defaultTitle)
-      setMeta('twitter:description', defaultDesc)
-      if (canonical) {
-        canonical.setAttribute('href', defaultCanonical)
-      }
-      if (scriptEl && scriptEl.parentNode) {
-        scriptEl.parentNode.removeChild(scriptEl)
-      }
+      setMeta('og:image', DEFAULT_OG_IMAGE, 'property')
+      setMeta('twitter:card', 'summary_large_image')
+      setMeta('twitter:title', DEFAULT_TITLE)
+      setMeta('twitter:description', DEFAULT_DESC)
+      setMeta('twitter:image', DEFAULT_OG_IMAGE)
+      canonical?.setAttribute('href', SITE_URL)
+      scriptEl?.parentNode?.removeChild(scriptEl)
     }
   }, [post])
 }
@@ -236,31 +115,21 @@ export function PostPage() {
   const [notFound, setNotFound] = useState(false)
   const [readingProgress, setReadingProgress] = useState(0)
 
-  // Manage page SEO meta tags and Schema.org JSON-LD dynamically
   usePostSeo(post)
 
-  // Throttled reading progress calculation via requestAnimationFrame
   const updateProgress = useRafThrottle(() => {
-    const totalHeight =
-      document.documentElement.scrollHeight - window.innerHeight
+    const totalHeight = document.documentElement.scrollHeight - window.innerHeight
     if (totalHeight > 0) {
-      const currentProgress = (window.scrollY / totalHeight) * 100
-      setReadingProgress(Math.min(100, Math.max(0, currentProgress)))
+      setReadingProgress(Math.min(100, Math.max(0, (window.scrollY / totalHeight) * 100)))
     }
   })
 
   useEffect(() => {
     window.addEventListener('scroll', updateProgress, { passive: true })
-    return () => {
-      window.removeEventListener('scroll', updateProgress)
-    }
+    return () => window.removeEventListener('scroll', updateProgress)
   }, [updateProgress])
 
-  // Always open articles from the top (0, 0)
   useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
-    document.documentElement.scrollTop = 0
-    document.body.scrollTop = 0
     setReadingProgress(0)
   }, [slug])
 
@@ -273,7 +142,6 @@ export function PostPage() {
       return
     }
 
-    // If we already have the post from cache, skip spinner
     const currentCached = getCachedPost(slug)
     if (currentCached) {
       setPost(currentCached)
@@ -300,7 +168,6 @@ export function PostPage() {
     }
   }, [slug])
 
-  // Extract headings for the Table of Contents index (excluding level 3 subheadings)
   const headings = useMemo(() => {
     if (!post || !Array.isArray(post.content)) return []
     return post.content
@@ -309,6 +176,13 @@ export function PostPage() {
           block.type === 'heading' && block.level !== 3,
       )
       .map((b) => b.text)
+  }, [post])
+
+  const readingMinutes = useMemo(() => (post ? getReadingMinutes(post) : 0), [post])
+
+  const firstMediaIndex = useMemo(() => {
+    if (!post || !Array.isArray(post.content)) return -1
+    return post.content.findIndex((b) => b.type === 'image' || b.type === 'diagram')
   }, [post])
 
   if (loading && !post) {
@@ -334,47 +208,48 @@ export function PostPage() {
     )
   }
 
+  const hasSidebar = headings.length > 2
+
   return (
     <>
-      {/* Throttled reading progress bar */}
       <div
         className="reading-progress-bar"
         style={{ transform: `scaleX(${readingProgress / 100})` }}
         role="progressbar"
+        aria-label="Reading progress"
         aria-valuenow={Math.round(readingProgress)}
         aria-valuemin={0}
         aria-valuemax={100}
       />
 
-      {/* Top Header Section */}
       <div className="post-top-bar">
         <Link to="/" className="back-link">
           ← All posts
         </Link>
 
         <header className="post-header">
-          <div className="post-meta-row">
-            <time className="post-date" dateTime={post.date}>
-              {formatDate(post.date)}
-            </time>
-            {post.tags && post.tags.length > 0 && (
-              <div className="post-tags-list">
-                {post.tags.map((tag) => (
-                  <span key={tag} className="post-tag-pill">
-                    #{tag}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
+          {post.tags && post.tags.length > 0 && (
+            <div className="post-tags-list">
+              {post.tags.map((tag) => (
+                <Link key={tag} to={`/?tag=${encodeURIComponent(tag)}`} className="post-tag-pill">
+                  #{tag}
+                </Link>
+              ))}
+            </div>
+          )}
           <h1>{post.title}</h1>
+          <p className="post-byline">
+            <span>{AUTHOR.name}</span>
+            <span aria-hidden="true">·</span>
+            <time dateTime={post.date}>{formatDate(post.date)}</time>
+            <span aria-hidden="true">·</span>
+            <span>{readingMinutes} min read</span>
+          </p>
         </header>
       </div>
 
-      {/* Main Dual-Column Content Layout */}
-      <div className={`post-page-layout ${headings.length > 2 ? 'has-sidebar' : ''}`}>
-        {/* Left Sticky Sidebar (TOC) on Desktop, Collapsible Accordion on Mobile */}
-        {headings.length > 2 && (
+      <div className={`post-page-layout ${hasSidebar ? 'has-sidebar' : ''}`}>
+        {hasSidebar && (
           <aside className="post-sidebar-col">
             <TableOfContents headings={headings} />
           </aside>
@@ -389,11 +264,18 @@ export function PostPage() {
                   </p>
                 ))
               : post.content.map((block, index) => (
-                  <ContentBlock key={`${block.type}-${index}`} block={block} />
+                  <ContentBlock
+                    key={`${block.type}-${index}`}
+                    block={block}
+                    isFirstMedia={index === firstMediaIndex}
+                  />
                 ))}
           </div>
 
-          {/* Post footer with return to all posts and back-to-top action */}
+          <ShareBar slug={post.slug} title={post.title} />
+          <AuthorCard />
+          <PostNav current={post} />
+
           <footer className="post-footer-nav">
             <Link to="/" className="back-link">
               ← All posts
@@ -409,7 +291,6 @@ export function PostPage() {
         </article>
       </div>
 
-      {/* Floating Back to Top Button */}
       <BackToTop />
     </>
   )

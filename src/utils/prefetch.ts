@@ -3,10 +3,10 @@ import type { Post } from '../types/post'
 
 const postCache = new Map<string, Post>()
 const pendingPrefetches = new Set<string>()
-const prefetchedImages = new Set<string>()
 
 /**
- * Prefetch a post's full data and warm its media assets in the browser cache.
+ * Prefetch a post's code chunk and data. Images are intentionally NOT prefetched:
+ * they are large, and the reader may never open the post.
  */
 export async function prefetchPost(slug: string): Promise<Post | null> {
   if (postCache.has(slug)) {
@@ -23,17 +23,6 @@ export async function prefetchPost(slug: string): Promise<Post | null> {
     const post = await getPostBySlug(slug)
     if (post) {
       postCache.set(slug, post)
-
-      // Opportunistically pre-warm image assets in browser cache
-      if (Array.isArray(post.content)) {
-        for (const block of post.content) {
-          if (block.type === 'image' && block.src && !prefetchedImages.has(block.src)) {
-            prefetchedImages.add(block.src)
-            const img = new Image()
-            img.src = `${import.meta.env.BASE_URL}${block.src}`
-          }
-        }
-      }
     }
     return post
   } finally {

@@ -100,9 +100,8 @@ PATCH /api/documents/123
       ],
     },
     {
-      type: 'image',
-      src: `${img}/comparison-collaboration-strategies.png`,
-      alt: 'Comparison between standard REST with lost updates and operation-based collaboration merging edits safely',
+      type: 'diagram',
+      id: 'docs-collaboration-strategies',
       caption:
         'Standard REST treats documents as static states, causing silent overwrites. Collaborative engines treat documents as a continuous stream of atomic mutations.',
     },
@@ -225,13 +224,24 @@ PATCH /api/documents/123
     },
     {
       type: 'paragraph',
-      text: 'Documents are partitioned across coordinator nodes using consistent hashing:',
+      text: 'Documents are partitioned across coordinator nodes by documentId, using a consistent-hash ring (or an explicit shard map) so that every operation for a document lands on the same coordinator:',
     },
     {
       type: 'code',
-      code: `coordinatorNode = hash(documentId) % totalCoordinatorShards`,
+      code: `// Each coordinator node owns many points ("virtual nodes") on a hash ring.
+// A document belongs to the first node clockwise from hash(documentId).
+coordinatorNode = ring.lookup(hash(documentId))
+
+// Adding or removing one node only moves the documents between it and its
+// neighbour on the ring, roughly 1/N of all documents.`,
       language: 'text',
       caption: 'Consistent routing ensures all mutations for a specific document reach the same logical coordinator',
+    },
+    {
+      type: 'callout',
+      tone: 'warning',
+      title: 'Why not hash(documentId) % shards?',
+      text: 'Plain modulo hashing looks simpler, but changing the shard count from N to N+1 changes the answer for almost every document: roughly N out of every N+1 documents would move to a different coordinator at once. A consistent-hash ring, or a shard map stored in a coordination service, moves only a small slice of documents when you scale.',
     },
     {
       type: 'paragraph',
@@ -270,15 +280,18 @@ PATCH /api/documents/123
       text: 'This is the exact problem that Operational Transformation (OT) was designed to solve.',
     },
     {
-      type: 'image',
-      src: `${img}/operational-transformation-sequence.png`,
-      alt: 'Detailed sequence diagram showing Operational Transformation adjusting Bob’s edit after Alice’s edit committed first',
+      type: 'diagram',
+      id: 'docs-ot-sequence',
       caption:
         'Operational Transformation (OT): The server transforms Bob’s operation against Alice’s committed operation, shifting Bob’s insertion index from 6 to 16.',
     },
     {
       type: 'paragraph',
       text: 'Operational Transformation (OT) does not merge text strings. It transforms operations so they can be applied to a document that has moved ahead.',
+    },
+    {
+      type: 'paragraph',
+      text: 'Notice one more detail: both operations insert at exactly position 6. When two inserts land on the same index, the algorithm needs a deterministic rule for which one goes first, otherwise two replicas could order them differently and diverge. Real engines break the tie with a stable key such as the client id, and Edge Case B below shows how.',
     },
     {
       type: 'paragraph',
@@ -293,6 +306,12 @@ PATCH /api/documents/123
     {
       type: 'paragraph',
       text: 'Bob’s operation is transformed into: INSERT(position=16, text="Amazing ", baseVersion=101). The server applies it, advances the document to Version 102, and broadcasts the transformed operation. The text cleanly becomes: "Hello Beautiful Amazing World". Both changes survive.',
+    },
+    {
+      type: 'interactive',
+      id: 'ot-playground',
+      caption:
+        'Change positions, text, or who reaches the server first. Try an insert against a delete, and see why the naive result diverges.',
     },
     {
       type: 'callout',
@@ -487,9 +506,8 @@ PATCH /api/documents/123
       text: 'Collaborative editors achieve immediate local response using Optimistic Local Execution.',
     },
     {
-      type: 'image',
-      src: `${img}/zero-latency-typing-loop.png`,
-      alt: 'Client-side state machine showing instantaneous local typing, in-flight operation queue, and server acknowledgment reconciliation',
+      type: 'diagram',
+      id: 'docs-zero-latency-typing',
       caption:
         'The 3-State Client Machine: Keystrokes render locally at 0ms. Network latency and acknowledgment occur completely in the background.',
     },
@@ -685,7 +703,7 @@ Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=`,
     },
     {
       type: 'paragraph',
-      text: 'The real magic for typing latency is frame overhead. A standard HTTP request carries 500 to 1,000 bytes of headers (cookies, user-agent, cache policies) on every single click. A WebSocket frame header is tiny: just 2 to 10 bytes. That minimal overhead allows a client to stream single keystroke operations continuously without bloating bandwidth or exhausting socket buffers.',
+      text: 'The real magic for typing latency is frame overhead. A standard HTTP request carries 500 to 1,000 bytes of headers (cookies, user-agent, cache policies) on every single click. A WebSocket frame header is tiny: 2 to 14 bytes (the 4-byte masking key that browsers must add to client-to-server frames is included in that upper bound). That minimal overhead allows a client to stream single keystroke operations continuously without bloating bandwidth or exhausting socket buffers.',
     },
     {
       type: 'callout',
@@ -694,7 +712,7 @@ Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=`,
     },
     {
       type: 'paragraph',
-      text: 'Today, modern collaborative editors (Figma, Notion, Linear, Liveblocks, and modern Google Docs stacks) default to secure WebSockets (wss://). However, production-grade systems still maintain an HTTP long-polling or Server-Sent Events (SSE) fallback for restrictive enterprise firewalls.',
+      text: 'Today, many modern collaborative products and services (Figma, Notion, Linear, Liveblocks) use secure WebSockets (wss://). Google has not published the current details of its own transport, so treat Docs as a historical example of long-polling rather than a statement about today. In any case, production-grade systems still tend to keep an HTTP long-polling or Server-Sent Events (SSE) fallback for restrictive enterprise firewalls.',
     },
     {
       type: 'paragraph',
@@ -722,7 +740,7 @@ Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=`,
         'Transformation & Ordering: If other edits committed while Alice’s packet was in flight, the coordinator transforms Alice’s operation forward.',
         'Authoritative Commit: The coordinator assigns the next monotonic version (Version 101) and appends the operation to the database log.',
         'Fan-Out Broadcast: The coordinator pushes the committed operation to all active gateways hosting listeners for this document.',
-        'Remote Client Render: Bob’s browser receives the operation, transforms its local pending buffer, and paints "A" onto Bob’s screen.',
+        'Remote Client Render: Bob’s browser receives the operation, transforms it against Bob’s own in-flight and pending operations (the server and every client each transform, so all replicas converge), and paints "A" onto Bob’s screen.',
         'Client ACK: Alice receives an ACK confirmation, advancing her local confirmed baseVersion to 101 and clearing Op 101 from her in-flight queue.',
       ],
     },
@@ -762,7 +780,7 @@ V100                          V100                           V100
     },
     {
       type: 'image',
-      src: `${img}/full-collaborative-architecture.png`,
+      src: `${img}/full-collaborative-architecture.webp`,
       alt: 'End-to-end production architecture showing Client Browsers, WebSocket Collaboration Gateways, Document Coordinators partitioned by documentId, Redis Presence, Operation Log Database, and Snapshot Storage',
       caption:
         'The Complete System Architecture: Separation of real-time streaming gateways, centralized ordering coordinators, and persistent multi-tiered storage.',

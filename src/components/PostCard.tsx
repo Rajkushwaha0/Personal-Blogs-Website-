@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import type { PostSummary } from '../types/post'
 import { prefetchPost } from '../utils/prefetch'
@@ -17,45 +16,13 @@ function formatDate(iso: string) {
 }
 
 export function PostCard({ post, onTagClick }: PostCardProps) {
-  const cardRef = useRef<HTMLElement | null>(null)
-
-  // Viewport prefetching: When the card scrolls into view, opportunistically preload the post
-  useEffect(() => {
-    const el = cardRef.current
-    if (!el) return
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            // Idle prefetch
-            if ('requestIdleCallback' in window) {
-              window.requestIdleCallback(() => prefetchPost(post.slug))
-            } else {
-              setTimeout(() => prefetchPost(post.slug), 200)
-            }
-            observer.disconnect()
-            break
-          }
-        }
-      },
-      { rootMargin: '100px 0px' }
-    )
-
-    observer.observe(el)
-
-    return () => {
-      observer.disconnect()
-    }
-  }, [post.slug])
-
+  // Warm the post chunk only on intent (hover, focus, touch) instead of fetching every post as it scrolls into view.
   const handleWarmCache = () => {
-    prefetchPost(post.slug)
+    void prefetchPost(post.slug)
   }
 
   return (
     <article
-      ref={cardRef}
       className="post-card"
       onMouseEnter={handleWarmCache}
       onTouchStart={handleWarmCache}
@@ -84,6 +51,8 @@ export function PostCard({ post, onTagClick }: PostCardProps) {
             </div>
           )}
         </div>
+
+        {post.slug === 'welcome-to-raj-blogs' && <span className="post-card-flag">Start here</span>}
 
         <h2 className="post-card-title">
           <Link

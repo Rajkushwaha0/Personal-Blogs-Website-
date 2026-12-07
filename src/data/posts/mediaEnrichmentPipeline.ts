@@ -39,9 +39,8 @@ export const mediaEnrichmentPipelinePost: Post = {
         text: 'A customer uploads video.mp4 for a project. From this point forward, every section asks the same question: what happens to this one file next, and what happens when that step fails?',
       },
       {
-        type: 'image',
-        src: 'blog/designing-an-end-to-end-media-enrichment-pipeline/media-pipeline-architecture.png',
-        alt: 'Architecture diagram of the full media processing pipeline from upload through deletion',
+        type: 'diagram',
+        id: 'media-architecture',
         caption:
           'The full lifecycle. The rest of this article walks video.mp4 through each box, one failure at a time.',
       },
@@ -51,7 +50,7 @@ export const mediaEnrichmentPipelinePost: Post = {
       },
       {
         type: 'paragraph',
-        text: 'Uploads do not stream through our API servers. The backend issues an S3 presigned URL, and the client uploads directly to private storage. For large videos, we use multipart uploads with multiple presigned URLs so a multi-gigabyte file can transfer in parts, resume after network failures, and never pin an application server for the duration of the upload.',
+        text: 'Uploads do not stream through our API servers. The backend issues an S3 presigned URL that points at a quarantine prefix in private storage, and the client uploads directly to it. For large videos, we use multipart uploads with multiple presigned URLs so a multi-gigabyte file can transfer in parts, resume after network failures, and never pin an application server for the duration of the upload.',
       },
       {
         type: 'callout',
@@ -60,7 +59,7 @@ export const mediaEnrichmentPipelinePost: Post = {
       },
       {
         type: 'image',
-        src: 'blog/designing-an-end-to-end-media-enrichment-pipeline/upload-flow.png',
+        src: 'blog/designing-an-end-to-end-media-enrichment-pipeline/upload-flow.webp',
         alt: 'Upload flow diagram showing client requesting a presigned URL, uploading to private S3, validation, media record creation, and SQS publish',
         caption:
           'video.mp4 never streams through the API. Presigned upload, then validation, then the media record, then the queue.',
@@ -94,7 +93,13 @@ export const mediaEnrichmentPipelinePost: Post = {
       },
       {
         type: 'paragraph',
-        text: 'Once validation passes, the original object lands in a private S3 bucket. The upload API can return. video.mp4 is durable. Processing has not started yet — and that is intentional.',
+        text: 'The presigned URL points at a quarantine prefix, so the bytes are already in private S3 but nothing in that prefix is trusted, processed, or served. Once validation passes, we promote the original to its permanent key and the upload API can return. video.mp4 is durable. Processing has not started yet — and that is intentional. A lifecycle rule empties the quarantine prefix, so rejected files and abandoned multipart uploads never pile up.',
+      },
+      {
+        type: 'callout',
+        tone: 'warning',
+        title: 'Sandbox the parser, too',
+        text: 'ffprobe and FFmpeg parse hostile input, and media parsers have a long history of vulnerabilities. Run them in a locked-down worker: no outbound network, minimal permissions, and hard CPU, memory, and wall-clock limits per job. Validation reduces the risk; isolation contains whatever gets through.',
       },
       {
         type: 'heading',
@@ -141,7 +146,11 @@ export const mediaEnrichmentPipelinePost: Post = {
       },
       {
         type: 'paragraph',
-        text: 'With the media record in place, the upload service publishes an event to Amazon SQS. video.mp4 is now waiting in a queue, not trapped inside a request thread.',
+        text: 'With the media record in place, the upload service publishes one event to an Amazon SNS topic, and SNS delivers a copy to each branch’s own Amazon SQS queue. video.mp4 is now waiting in queues, not trapped inside a request thread.',
+      },
+      {
+        type: 'paragraph',
+        text: 'Why SNS in front of the queues? A single SQS message is handed to only one consumer, so one queue cannot feed two different branches. Fan-out has to happen before the queues: one topic, one queue per branch, each with its own retry settings and dead-letter queue. The upload service never needs to know how many branches exist.',
       },
       {
         type: 'paragraph',
@@ -160,11 +169,10 @@ export const mediaEnrichmentPipelinePost: Post = {
         text: 'Why two branches instead of one giant job? Because a thumbnail failure should not block streaming output, and a long HLS job should not prevent metadata from becoming available earlier. Each workload scales on its own.',
       },
       {
-        type: 'image',
-        src: 'blog/designing-an-end-to-end-media-enrichment-pipeline/parallel-workers.png',
-        alt: 'Parallel workers diagram showing SQS fanning out to HLS, enrichment, and write-back to the media document',
+        type: 'diagram',
+        id: 'media-parallel-workers',
         caption:
-          'One message, parallel work. HLS and enrichment scale independently and both write back to the same media document.',
+          'One event, two queues, parallel work. HLS and enrichment scale independently and both write back to the same media document.',
       },
       {
         type: 'heading',
@@ -255,6 +263,12 @@ export const mediaEnrichmentPipelinePost: Post = {
         text: 'Without it, retries create duplicates. With it, retries become the normal recovery path. That is the difference between a pipeline that occasionally works and a pipeline that survives production.',
       },
       {
+        type: 'interactive',
+        id: 'media-stage-walker',
+        caption:
+          'Step video.mp4 through the pipeline, inject a transient or permanent failure, redeliver a message, and replay from the dead-letter queue.',
+      },
+      {
         type: 'heading',
         text: 'Why synchronize beyond CloudFront?',
       },
@@ -281,7 +295,7 @@ export const mediaEnrichmentPipelinePost: Post = {
       },
       {
         type: 'image',
-        src: 'blog/designing-an-end-to-end-media-enrichment-pipeline/cdn-sync-flow.png',
+        src: 'blog/designing-an-end-to-end-media-enrichment-pipeline/cdn-sync-flow.webp',
         alt: 'CDN synchronization diagram showing a sync worker distributing an asset to CloudFront, Shopify, Gumlet, and other client CDNs',
         caption:
           'CloudFront is the default. Client destinations are adapters — and a way to keep repeated delivery cost off our egress bill.',
@@ -317,7 +331,7 @@ export const mediaEnrichmentPipelinePost: Post = {
       },
       {
         type: 'image',
-        src: 'blog/designing-an-end-to-end-media-enrichment-pipeline/deletion-flow.png',
+        src: 'blog/designing-an-end-to-end-media-enrichment-pipeline/deletion-flow.webp',
         alt: 'Safe deletion diagram showing soft delete, retention window, cleanup worker, and delete-everywhere across storage and CDNs',
         caption:
           'Delete is a workflow, not a button. Soft delete first, retain for recovery, then clean every copy.',

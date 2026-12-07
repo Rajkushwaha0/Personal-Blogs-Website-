@@ -52,9 +52,8 @@ export const whyGoodLoggingMattersPost: Post = {
       text: 'That is when you realize logging is not about writing “Something went wrong.” Logging is about making your application explain what happened.',
     },
     {
-      type: 'image',
-      src: `${img}/incident-what-happened.png`,
-      alt: 'Diagram of an offline node-02 server with two panels: error found is easy, which request caused it is hard',
+      type: 'diagram',
+      id: 'log-incident',
       caption:
         'The crash is visible. The request that caused it is not — until your logs tell a story.',
     },
@@ -106,9 +105,8 @@ export const whyGoodLoggingMattersPost: Post = {
       text: 'Now a log is not just a message. It is a searchable event. Ask for everything with `correlationId=req-123` and you can reconstruct what happened to that request.',
     },
     {
-      type: 'image',
-      src: `${img}/unstructured-vs-structured.png`,
-      alt: 'Split comparison of messy text logs versus one structured JSON event with searchable fields',
+      type: 'diagram',
+      id: 'log-unstructured-vs-structured',
       caption:
         'Same failure. One side is noise. The other is a queryable event.',
     },
@@ -127,11 +125,49 @@ export const whyGoodLoggingMattersPost: Post = {
     },
     {
       type: 'paragraph',
+      text: 'The hard part in Node.js is the word "context". Passing the ID as an argument through every function is not realistic, and a module-level variable would be shared by concurrent requests. `AsyncLocalStorage` solves it: it keeps a value that follows one request across `await`s, callbacks and timers, without being visible to any other request.',
+    },
+    {
+      type: 'code',
+      language: 'typescript',
+      caption: 'Express middleware: one correlationId per request, available everywhere via AsyncLocalStorage',
+      code: `import { AsyncLocalStorage } from 'node:async_hooks'
+import { randomUUID } from 'node:crypto'
+import pino from 'pino'
+
+const als = new AsyncLocalStorage<{ correlationId: string; processId?: string }>()
+
+// Every log line automatically picks up the IDs of the request it runs in.
+export const logger = pino({
+  mixin: () => als.getStore() ?? {},
+})
+
+// Only accept a well-formed ID from the client. Anything else is replaced.
+const ID_FORMAT = /^[A-Za-z0-9_-]{8,64}$/
+const pick = (value: unknown) =>
+  typeof value === 'string' && ID_FORMAT.test(value) ? value : undefined
+
+app.use((req, res, next) => {
+  const correlationId = pick(req.header('x-correlation-id')) ?? randomUUID()
+  const processId = pick(req.header('x-process-id'))
+
+  res.setHeader('x-correlation-id', correlationId) // hand it back to the caller
+  als.run({ correlationId, processId }, next)
+})`,
+    },
+    {
+      type: 'callout',
+      tone: 'warning',
+      title: 'Client-supplied IDs are untrusted input',
+      text: 'A header is just text from the outside world. Validate its format and length before it goes into your logs, otherwise a caller can inject newlines, giant strings, or another user’s ID to confuse an investigation. When the format is wrong, generate a fresh ID rather than rejecting the request.',
+    },
+    {
+      type: 'paragraph',
       text: 'When something fails, you do not search through thousands of unrelated lines. You search for one ID. The question becomes: where did this particular request go?',
     },
     {
       type: 'image',
-      src: `${img}/correlation-id-request-path.png`,
+      src: `${img}/correlation-id-request-path.webp`,
       alt: 'Request lifecycle from client to response with correlationId req-123 under every stage',
       caption:
         'One request. One ID. Full story.',
@@ -166,7 +202,7 @@ export const whyGoodLoggingMattersPost: Post = {
     },
     {
       type: 'image',
-      src: `${img}/process-id-workflow.png`,
+      src: `${img}/process-id-workflow.webp`,
       alt: 'Four API calls with different correlation IDs grouped by one processId spine',
       caption:
         'Same journey, different requests — tied together by processId.',
@@ -196,7 +232,7 @@ export const whyGoodLoggingMattersPost: Post = {
         'Which API route was hit — method + path, like `POST /api/onboarding`',
         '`query` — search params from the URL',
         '`params` — path params (`:userId`, `:orgId`, and so on)',
-        '`body` — the request payload',
+        '`body` — the request payload, but only allowlisted fields and capped in size (never log whole bodies blindly)',
         '`headers` — useful request headers',
         'Plus IP, `correlationId`, and `processId`',
       ],
@@ -219,13 +255,38 @@ export const whyGoodLoggingMattersPost: Post = {
       text: 'We also generate a finish log with the same IDs: `event: request.finished`, status, statusCode, response summary, and duration. That gives you REQUEST IN → application work → REQUEST OUT.',
     },
     {
+      type: 'code',
+      language: 'typescript',
+      caption: 'Log the finish on res "finish", and mark requests the client abandoned on "close"',
+      code: `app.use((req, res, next) => {
+  const startedAt = performance.now()
+  logger.info({ event: 'request.incoming', method: req.method, route: req.path })
+
+  const done = (event: string) => () =>
+    logger.info({
+      event,
+      statusCode: res.statusCode,
+      durationMs: Math.round(performance.now() - startedAt),
+    })
+
+  res.on('finish', done('request.finished'))
+  res.on('close', () => {
+    if (!res.writableFinished) done('request.aborted')() // client left before we answered
+  })
+  next()
+})`,
+    },
+    {
+      type: 'paragraph',
+      text: 'The two events matter. `finish` fires when the response was fully handed off, `close` fires when the connection ends. If `close` arrives without `finish`, the client gave up first, which is useful to know. If neither arrives, the process died mid-request, and that silence is the clue described next.',
+    },
+    {
       type: 'paragraph',
       text: 'Here is the interesting part. If you see `request.incoming`, then `database.query.started`, then `database.query.failed` — but never `request.finished` — you have a clue. Something interrupted the normal lifecycle. A crash. A kill. An unexpected exception. The missing log itself becomes evidence.',
     },
     {
-      type: 'image',
-      src: `${img}/request-lifecycle-and-silence.png`,
-      alt: 'Timeline showing request.incoming and a failed query, with request.finished missing, plus a small App to Grafana pipeline strip',
+      type: 'diagram',
+      id: 'log-request-lifecycle',
       caption:
         'Silence is a clue. A missing request.finished often marks where the story stopped.',
     },
@@ -233,6 +294,12 @@ export const whyGoodLoggingMattersPost: Post = {
       type: 'callout',
       title: 'Absence is a signal',
       text: 'Most teams only look at the errors they have. Experienced teams also look for the finish events they expected and never got.',
+    },
+    {
+      type: 'interactive',
+      id: 'log-explorer',
+      caption:
+        'A small fake log stream. Filter by correlationId or processId, click an ID to follow it, and spot the request that never finished.',
     },
 
     {
@@ -250,6 +317,12 @@ export const whyGoodLoggingMattersPost: Post = {
     {
       type: 'paragraph',
       text: 'The same signals power detection. If an API that usually responds in 150 ms drifts to 900 ms, or an error rate jumps from 0.1% to 5%, that is not trivia — that is an alert waiting to fire. The workflow shifts from “customer reports a problem” to “system detects a problem, then you investigate.”',
+    },
+    {
+      type: 'callout',
+      tone: 'tip',
+      title: 'Where this fits with OpenTelemetry',
+      text: 'A `correlationId` plays the same role as a trace id. If you later adopt OpenTelemetry, the W3C `traceparent` header carries a trace id across services, and you can reuse it as your `correlationId` so logs and traces line up. Start with the simple ID today; you are not locking yourself out of tracing.',
     },
     {
       type: 'callout',

@@ -52,7 +52,7 @@ export const fifteenUsersAiPipelinePost: Post = {
     },
     {
       type: 'image',
-      src: `${img}/campaign-math.png`,
+      src: `${img}/campaign-math.webp`,
       alt: 'Campaign generation math: 2 months times 31 days times 3 posts per day equals 186 AI images',
       caption: 'A single campaign configuration quietly demanded 186 bespoke AI image generations.',
     },
@@ -118,9 +118,8 @@ async function generateCampaignNaive(campaignId: string, posts: PostPlan[]) {
       text: 'Here is the simple math that destroyed Version 1:',
     },
     {
-      type: 'image',
-      src: `${img}/burst-90-requests.png`,
-      alt: 'Localhost with 1 user sending 6 requests vs Production with 15 users sending 90 simultaneous requests causing HTTP 429 throttling and retry storms',
+      type: 'diagram',
+      id: 'users-burst-90',
       caption: 'Local optimization created global catastrophe: 15 independent campaigns spawned 90 concurrent requests.',
     },
     {
@@ -153,7 +152,7 @@ async function generateCampaignNaive(campaignId: string, posts: PostPlan[]) {
     },
     {
       type: 'paragraph',
-      text: 'Most enterprise AI APIs enforce a concurrency quota (for example, 30 active requests at any single second). When our 90 requests hit the gateway, the first 30 were accepted; the remaining 60 were instantly rejected with `HTTP 429 Too Many Requests`. Half of every campaign immediately failed in flight.',
+      text: 'Most enterprise AI APIs enforce a concurrency quota (for example, 30 requests in flight at the same time). When our 90 requests hit the gateway, the first 30 were accepted; the remaining 60 were instantly rejected with `HTTP 429 Too Many Requests`. Two thirds of the burst failed immediately, and every campaign lost part of its work.',
     },
 
     {
@@ -192,7 +191,7 @@ async function generateCampaignNaive(campaignId: string, posts: PostPlan[]) {
     },
     {
       type: 'paragraph',
-      text: 'A lot of engineering write-ups summarize scaling fixes with a single sentence: "We added a queue." But a queue by itself does not fix rate limits, starvation, or user perception. We needed three distinct architectural controls:',
+      text: 'A lot of engineering write-ups summarize scaling fixes with a single sentence: "We added a queue." But a queue by itself does not fix rate limits, starvation, or user perception. We needed four distinct controls:',
     },
     {
       type: 'list',
@@ -201,6 +200,7 @@ async function generateCampaignNaive(campaignId: string, posts: PostPlan[]) {
         'A Global Queue — to control where work lives and decouple generation from HTTP requests.',
         'A Concurrency Governor — to place a strict, predictable ceiling on in-flight calls.',
         'A Fair-Share Scheduler — to prevent heavy tenants from starving light tenants.',
+        'Jittered Exponential Backoff — to retry failures without turning them into a storm.',
       ],
     },
 
@@ -236,7 +236,7 @@ async function generateCampaignNaive(campaignId: string, posts: PostPlan[]) {
       language: 'typescript',
       caption: 'The Concurrency Governor: worker pool size is fixed globally.',
       code: `// The concurrency governor is detached from user count
-const MAX_GLOBAL_CONCURRENCY = 24; // Stays safely below provider's 30 req/s ceiling
+const MAX_GLOBAL_CONCURRENCY = 24; // 80% of the provider's 30 in-flight request quota
 
 export class GenerationWorkerGovernor {
   private activeJobs = 0;
@@ -261,7 +261,11 @@ export class GenerationWorkerGovernor {
     },
     {
       type: 'paragraph',
-      text: 'How did we select `MAX_GLOBAL_CONCURRENCY = 24`? It is not an arbitrary number. If the third-party API throttles at 30 requests/second and each image takes ~4.5 seconds to compute, running 24 concurrent worker slots consumes roughly 5.3 requests/second with transient burst protection, ensuring we never exceed 25% of the provider\'s burst envelope even during network latency spikes.',
+      text: 'How did we select `MAX_GLOBAL_CONCURRENCY = 24`? It is not an arbitrary number. The provider allows 30 requests in flight at once. Capping ourselves at 24 uses 80% of that quota and leaves 6 slots of headroom for retries, other internal callers, and timing jitter at the edges.',
+    },
+    {
+      type: 'paragraph',
+      text: 'The cap also fixes our throughput, which follows from Little\'s Law: with each image taking about 4.5 seconds, 24 slots complete roughly `24 / 4.5 ≈ 5.3` images per second for the entire platform. That capacity is shared by every tenant, which is exactly why fairness becomes the next problem.',
     },
 
     {
@@ -274,10 +278,10 @@ export class GenerationWorkerGovernor {
       text: 'Once all jobs entered a single queue, a standard First-In, First-Out (FIFO) strategy immediately failed the multi-tenancy test. If User A queued 186 images, the FIFO queue would process `A1, A2, A3 ... A186` before touching `B1`. User B was held hostage.',
     },
     {
-      type: 'image',
-      src: `${img}/fairness-round-robin.png`,
-      alt: 'Comparison of FIFO queue head of line blocking versus round robin fair share interleaving',
-      caption: 'Round-robin interleaves generation across tenants. Small campaigns finish in seconds, regardless of queue depth.',
+      type: 'interactive',
+      id: 'fair-scheduler',
+      caption:
+        'Run the same 15 campaigns through three designs. Watch when User B and User C finish, and how many requests the provider rejects.',
     },
     {
       type: 'paragraph',
@@ -287,31 +291,38 @@ export class GenerationWorkerGovernor {
       type: 'code',
       language: 'typescript',
       caption: 'Fair-share dispatching across active campaigns.',
-      code: `// Multi-tenant fair dispatcher using Redis sets and lists
+      code: `// Multi-tenant fair dispatcher. The whole decision runs as ONE Lua script,
+// so concurrent workers can never read the same cursor or race on SREM.
+const FAIR_POP = \`
+  local n = redis.call('SCARD', KEYS[1])
+  if n == 0 then return nil end
+
+  local ids = redis.call('SMEMBERS', KEYS[1])
+  table.sort(ids)                                   -- SMEMBERS order is not stable
+  local cursor = redis.call('INCR', KEYS[2])
+  local id = ids[(cursor % n) + 1]                  -- next campaign in the rotation
+
+  local job = redis.call('RPOP', 'campaign:jobs:' .. id)   -- exactly one job per turn
+  if redis.call('LLEN', 'campaign:jobs:' .. id) == 0 then
+    redis.call('SREM', KEYS[1], id)                 -- drained: leave the rotation
+  end
+  return job
+\`;
+
 async function getNextFairJob(): Promise<Job | null> {
-  // 1. Get list of active campaign IDs
-  const campaignIds = await redis.smembers('active_campaigns');
-  if (campaignIds.length === 0) return null;
-
-  // 2. Rotate round-robin cursor
-  const cursor = await redis.incr('scheduler:round_robin_idx');
-  const targetCampaignId = campaignIds[cursor % campaignIds.length];
-
-  // 3. Pop exactly one item for this tenant
-  const jobPayload = await redis.rpop(\`campaign:jobs:\${targetCampaignId}\`);
-  
-  // If this campaign has drained all jobs, remove from active pool
-  const remaining = await redis.llen(\`campaign:jobs:\${targetCampaignId}\`);
-  if (remaining === 0) {
-    await redis.srem('active_campaigns', targetCampaignId);
-  }
-
-  return jobPayload ? JSON.parse(jobPayload) : null;
+  const payload = await redis.eval(
+    FAIR_POP, 2, 'active_campaigns', 'scheduler:round_robin_idx',
+  );
+  return payload ? JSON.parse(payload as string) : null;
 }`,
     },
     {
       type: 'paragraph',
-      text: 'With this change, User B’s 6-image campaign completed in approximately 55 seconds, even while User A was generating 186 images in the exact same system.',
+      text: 'Our first version made these as five separate Redis calls (`SMEMBERS`, `INCR`, `RPOP`, `LLEN`, `SREM`). With one worker that is fine. With several workers, two can read the same cursor and pop from the same campaign, and one can remove a campaign from the active set just as another refilled it. A Lua script runs atomically inside Redis, so the decision is one indivisible step. (On Redis Cluster, keep the keys the script touches in one hash slot with a shared hash tag.)',
+    },
+    {
+      type: 'paragraph',
+      text: 'With this change, User B’s 6-image campaign completed in approximately 55 seconds, even while User A was generating 186 images in the exact same system. The arithmetic: about 5.3 images per second of total capacity, split across roughly 50 active campaigns, is about 0.1 image per second each, so 6 images take close to a minute. Fewer active campaigns, faster turnaround, and no campaign is ever stuck behind another.',
     },
 
     {
@@ -341,11 +352,11 @@ function calculateBackoffDelay(attempt: number): number {
     },
     {
       type: 'paragraph',
-      text: 'Even with a governed queue and fair scheduling, generating 186 images still requires roughly 15 to 20 minutes of compute time across shared worker slots. The breakthrough was realizing that users did not actually care about total completion time. They cared about Time to First Value (TTFI).',
+      text: 'Even with a governed queue and fair scheduling, a 186-image campaign still takes roughly 15 to 20 minutes when dozens of campaigns share the same 5.3 images per second. The breakthrough was realizing that users did not actually care about total completion time. They cared about Time to First Value (TTFV).',
     },
     {
       type: 'image',
-      src: `${img}/time-to-first-value.png`,
+      src: `${img}/time-to-first-value.webp`,
       alt: 'Bar chart comparing 1,180 second wait for all 186 images vs 58 second wait for Batch 1 preview',
       caption: 'The total workload did not shrink — we changed when the user received value.',
     },
@@ -394,6 +405,12 @@ function calculateBackoffDelay(attempt: number): number {
       ],
     },
     {
+      type: 'callout',
+      tone: 'warning',
+      title: 'Pub/Sub is fire-and-forget',
+      text: 'Redis Pub/Sub does not store messages. If the browser is between SSE connections (a phone switching networks, a laptop waking up) it silently misses the batch event. So the SSE endpoint first sends the current batch state read from the database, then streams new events, and tags each event with an `id:` so a reconnecting browser can send `Last-Event-ID` and catch up. The database is the source of truth; Pub/Sub is only the wake-up call.',
+    },
+    {
       type: 'table',
       caption: 'Clear separation of responsibilities across the pipeline components.',
       headers: ['Component', 'Primary Responsibility'],
@@ -417,7 +434,7 @@ function calculateBackoffDelay(attempt: number): number {
     },
     {
       type: 'image',
-      src: `${img}/full-architecture-pipeline.png`,
+      src: `${img}/full-architecture-pipeline.webp`,
       alt: 'End-to-end architecture diagram showing Client, API, Global Queue, Round-Robin Scheduler, Governor, AI Provider, Redis Pub/Sub, and SSE',
       caption: 'The complete pipeline: requests flow from web clients into a governed, event-driven queue.',
     },
@@ -462,7 +479,7 @@ function calculateBackoffDelay(attempt: number): number {
     },
     {
       type: 'paragraph',
-      text: 'Once concurrency, queue fairness, backoff pacing, and progressive delivery were unified under a governed pipeline, the system became predictable, resilient, and virtually impossible to crash.',
+      text: 'Once concurrency, queue fairness, backoff pacing, and progressive delivery were unified under a governed pipeline, the system became predictable and resilient. It can still fail, but its failure modes became ones we could reason about, measure, and bound.',
     },
     {
       type: 'callout',

@@ -37,9 +37,8 @@ export const llmStreamingBackpressurePost: Post = {
       text: 'This is not an introductory tutorial on how to call an AI SDK. It is an investigation into what happens to HTTP connections, TCP sockets, and memory buffers when 500 users stream tokens concurrently.',
     },
     {
-      type: 'image',
-      src: `${img}/localhost-vs-production.png`,
-      alt: 'Architecture comparison showing one localhost user working smoothly versus 500 concurrent production users causing timeouts and an out of memory server crash',
+      type: 'diagram',
+      id: 'llm-localhost-vs-production',
       caption:
         'Localhost hides concurrency. In production, 500 open sockets hold memory and file descriptors hostage for 45 seconds at a time.',
     },
@@ -110,15 +109,20 @@ export const llmStreamingBackpressurePost: Post = {
       text: 'Without knowing it, our proxy middleman was catching every streamed word, holding it in a bucket, and destroying the live streaming experience.',
     },
     {
-      type: 'image',
-      src: `${img}/proxy-buffering-trap.png`,
-      alt: 'Diagram showing default proxy buffering holding chunks in a 4KB bucket causing a 25-second screen freeze, versus X-Accel-Buffering no opening a bypass valve for smooth typewriter delivery',
+      type: 'diagram',
+      id: 'llm-proxy-buffering',
       caption:
         'The Middleman Problem. Proxies buffer small chunks to optimize bandwidth, turning your real-time stream into a delayed batch dump.',
     },
     {
       type: 'paragraph',
       text: 'To fix this, we had to explicitly instruct the reverse proxy: "Do not hold these words. Let them pass through immediately."',
+    },
+    {
+      type: 'callout',
+      tone: 'warning',
+      title: 'X-Accel-Buffering is an NGINX header',
+      text: 'It only tells NGINX to stop buffering that response. Other layers have their own switches: Cloudflare and some CDNs buffer unless the response is a proper `text/event-stream` and compression is off, and an AWS ALB has an idle timeout (60 seconds by default) that will cut a quiet stream. Every hop between the app and the browser needs to be checked, not just the first one.',
     },
     {
       type: 'code',
@@ -164,11 +168,10 @@ export const llmStreamingBackpressurePost: Post = {
       text: 'The entire site went dark.',
     },
     {
-      type: 'image',
-      src: `${img}/backpressure-flow.png`,
-      alt: 'Diagram comparing blind piping causing memory overflow versus backpressure control that pauses token generation until the client catches up',
+      type: 'diagram',
+      id: 'llm-backpressure-flow',
       caption:
-        'The firehose vs the straw. When the AI produces faster than a slow phone can consume, unread text pools in the server RAM.',
+        'The firehose vs the straw. When the AI produces faster than a slow phone can consume, the unsent chunks queue up in your Node.js process, not in the network.',
     },
 
     {
@@ -189,7 +192,17 @@ export const llmStreamingBackpressurePost: Post = {
     },
     {
       type: 'paragraph',
-      text: 'If your backend code blindly reads from the AI and writes to the user, the server has to store those unread words somewhere. It stores them in server RAM! With 1 user, that is a few kilobytes. But with 200 slow mobile users receiving long explanations, gigabytes of unread text pile up in server memory within seconds.',
+      text: 'If your backend code blindly reads from the AI and writes to the user, the server has to hold those unsent words somewhere. The operating system only buffers a small, fixed amount per socket, so the rest queues inside your Node.js process, in user-space memory. One queue per slow connection, and nothing limits how long it can grow.',
+    },
+    {
+      type: 'paragraph',
+      text: 'Be careful with the arithmetic here. The raw words are tiny: a few hundred kilobytes of text per slow connection at most. What hurts is everything attached to them. Every queued write carries its SSE framing, a JSON wrapper, a callback and request bookkeeping, and every slow request also keeps whatever else you hold per connection: SDK stream buffers, accumulated response strings, log objects. Multiply that by hundreds of sockets that never catch up, with nothing bounding any of them, and the heap only goes one way. Backpressure bounds the one part you control: how much each socket is allowed to queue.',
+    },
+    {
+      type: 'callout',
+      tone: 'tip',
+      title: 'Measure before you blame the buffer',
+      text: 'Take a heap snapshot (or run with `--heapsnapshot-signal=SIGUSR2`) under load and look at what actually dominates. In our case the unbounded per-connection queues were the growth path, but the exact split between text, framing and SDK buffers is something to verify in your own system rather than assume.',
     },
     {
       type: 'callout',
@@ -204,7 +217,23 @@ export const llmStreamingBackpressurePost: Post = {
       type: 'code',
       language: 'typescript',
       caption: 'Backpressure-aware streaming loop',
-      code: `for await (const chunk of openAIStream) {
+      code: `// Resolves when the socket has room again OR the client has gone away.
+// Waiting on 'drain' alone can hang forever if the client disconnects.
+function waitForDrain(res: Response) {
+  return new Promise<void>((resolve) => {
+    const done = () => {
+      res.off('drain', done)
+      res.off('close', done)
+      resolve()
+    }
+    res.once('drain', done)
+    res.once('close', done)
+  })
+}
+
+for await (const chunk of openAIStream) {
+  if (res.destroyed) break // client already left
+
   const word = chunk.choices[0]?.delta?.content || ''
   if (!word) continue
 
@@ -214,9 +243,15 @@ export const llmStreamingBackpressurePost: Post = {
   // BACKPRESSURE: If the user's network buffer is full, pause!
   if (!hasBufferSpace) {
     // Wait until the user has caught up before pulling more tokens
-    await new Promise((resolve) => res.once('drain', resolve))
+    await waitForDrain(res)
   }
 }`,
+    },
+    {
+      type: 'interactive',
+      id: 'llm-backpressure',
+      caption:
+        'Drag the sliders and toggle backpressure. Without it, every slow socket queues without limit; with it, each one stays near the 16 KB highWaterMark.',
     },
 
     {
@@ -241,7 +276,7 @@ export const llmStreamingBackpressurePost: Post = {
     },
     {
       type: 'image',
-      src: `${img}/ghost-tab-billing-leak.png`,
+      src: `${img}/ghost-tab-billing-leak.webp`,
       alt: 'Infographic showing the ghost tab problem where closing a browser tab leaves the backend loop running and burning API money, compared to AbortController immediately terminating the upstream stream',
       caption:
         'The Ghost Tab Leak. When users close their tab after a typo, naive loops keep pulling tokens in the background, burning thousands of dollars on abandoned generation.',
@@ -249,7 +284,7 @@ export const llmStreamingBackpressurePost: Post = {
     {
       type: 'callout',
       title: 'The Fix: AbortController',
-      text: 'Whenever a user closes their tab or navigates away, the HTTP request fires a "close" event. You must wire that event directly to an AbortController so the server immediately tells the AI: "Stop! The user left!"',
+      text: 'Whenever a user closes their tab or navigates away, the connection closes. You must wire that to an AbortController so the server immediately tells the AI: "Stop! The user left!" Listen on the response (`res.on("close")`) and check `res.writableFinished`. On modern Node the request stream can emit `close` as soon as the body has been read, which is not the same as the client leaving.',
     },
     {
       type: 'code',
@@ -258,10 +293,13 @@ export const llmStreamingBackpressurePost: Post = {
       code: `app.post('/api/chat', async (req, res) => {
   const abortController = new AbortController()
 
-  // Detect when the user closes their browser tab or navigates away
-  req.on('close', () => {
-    console.log('User closed tab! Cancelling AI generation immediately...')
-    abortController.abort() // Stops the AI model and saves your money!
+  // Detect when the user closes their browser tab or navigates away.
+  // Use the RESPONSE's 'close' event, and ignore the normal end of a finished stream.
+  res.on('close', () => {
+    if (!res.writableFinished) {
+      console.log('User closed tab! Cancelling AI generation immediately...')
+      abortController.abort() // Stops the AI model and saves your money!
+    }
   })
 
   try {
@@ -278,17 +316,56 @@ export const llmStreamingBackpressurePost: Post = {
       const word = chunk.choices[0]?.delta?.content || ''
       const ok = res.write(\`data: \${JSON.stringify({ text: word })}\\n\\n\`)
       if (!ok) {
-        await new Promise((resolve) => res.once('drain', resolve))
+        await waitForDrain(res)
       }
     }
   } catch (err: any) {
     if (err.name === 'AbortError') {
       // Clean cancellation, zero wasted dollars
+    } else if (!res.headersSent) {
+      res.status(500)
     }
   } finally {
     res.end()
   }
 })`,
+    },
+
+    {
+      type: 'heading',
+      text: 'Keeping a 45-second stream alive',
+    },
+    {
+      type: 'paragraph',
+      text: 'The last row of the table below is the one that bites after everything else is fixed. A stream that goes quiet for a while looks idle to every proxy, load balancer and mobile network between you and the browser, and idle connections get cut. A long generation, or a model that pauses to think, can easily exceed a default read timeout.',
+    },
+    {
+      type: 'code',
+      language: 'typescript',
+      caption: 'SSE heartbeat: a comment line every 15 seconds keeps the connection from looking idle',
+      code: `// Lines starting with ":" are SSE comments. The browser ignores them,
+// but proxies and load balancers see traffic and keep the socket open.
+const heartbeat = setInterval(() => {
+  res.write(': ping\\n\\n')
+}, 15_000)
+
+res.on('close', () => clearInterval(heartbeat))`,
+    },
+    {
+      type: 'code',
+      language: 'text',
+      caption: 'NGINX: let a long stream through without buffering or timing out',
+      code: `location /api/chat {
+  proxy_pass http://app;
+  proxy_http_version 1.1;
+  proxy_set_header Connection '';
+  proxy_buffering off;        # same effect as X-Accel-Buffering: no
+  proxy_read_timeout 120s;    # must be longer than your slowest generation
+}`,
+    },
+    {
+      type: 'paragraph',
+      text: 'Match every hop: the proxy read timeout, the load balancer idle timeout and the heartbeat interval should all agree, with the heartbeat comfortably shorter than the smallest timeout in the chain.',
     },
 
     {
@@ -310,18 +387,18 @@ export const llmStreamingBackpressurePost: Post = {
         ],
         [
           'The 3.8GB Memory Crash',
-          'Fast AI poured tokens faster than slow mobile users could consume',
-          'Listen to res.write() and wait for the drain event (Backpressure)',
+          'Fast AI poured tokens faster than slow mobile users could consume, and every slow socket queued without limit',
+          'Listen to res.write() and wait for the drain event, or close (Backpressure)',
         ],
         [
           'The Runaway AI Bill',
           'Users closed tabs, but the server kept generating tokens for ghosts',
-          'Hook req.on("close") to an AbortController to cut upstream API calls',
+          'Hook res.on("close") to an AbortController to cut upstream API calls',
         ],
         [
           'Dropped Connections',
           'Long-lived 45s sockets timed out on default proxy settings',
-          'Increase proxy read timeout and send periodic SSE ping comments',
+          'Raise the proxy read timeout and send a periodic SSE ": ping" comment (see the heartbeat section above)',
         ],
       ],
       caption: 'The four hidden operational problems of LLM streaming and how to solve them.',

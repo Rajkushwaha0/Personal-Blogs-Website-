@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/Personal-Blogs-Website-/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f8f6f1" />
+    <title>How Production Workflow Schedulers Actually Work — Raj's Blogs</title>
+    <meta name="description" content="A PM asks for a simple AI pipeline. It works on day 1. By day 60 the platform is on fire. Follow the failures that force every design decision — from dependency counters to CAS, leases, and the outbox." />
+    <meta name="author" content="Raj Kushwaha" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://rajkushwaha0.github.io/Personal-Blogs-Website-/posts/production-ready-dag-task-scheduler/" />
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Raj's Blogs" />
+    <meta property="og:url" content="https://rajkushwaha0.github.io/Personal-Blogs-Website-/posts/production-ready-dag-task-scheduler/" />
+    <meta property="og:title" content="How Production Workflow Schedulers Actually Work — Raj's Blogs" />
+    <meta property="og:description" content="A PM asks for a simple AI pipeline. It works on day 1. By day 60 the platform is on fire. Follow the failures that force every design decision — from dependency counters to CAS, leases, and the outbox." />
+    <meta property="og:image" content="https://rajkushwaha0.github.io/Personal-Blogs-Website-/blog/og/production-ready-dag-task-scheduler.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="How Production Workflow Schedulers Actually Work — Raj's Blogs" />
+    <meta name="twitter:description" content="A PM asks for a simple AI pipeline. It works on day 1. By day 60 the platform is on fire. Follow the failures that force every design decision — from dependency counters to CAS, leases, and the outbox." />
+    <meta name="twitter:image" content="https://rajkushwaha0.github.io/Personal-Blogs-Website-/blog/og/production-ready-dag-task-scheduler.jpg" />
+
+    <!-- Fonts: connect early and load as a normal stylesheet instead of a CSS @import chain -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&family=Source+Sans+3:wght@400..800&display=swap"
+    />
+
+    <!-- Schema.org JSON-LD -->
+    <script type="application/ld+json" id="site-jsonld">{"@context":"https://schema.org","@type":"BlogPosting","headline":"How Production Workflow Schedulers Actually Work","description":"A PM asks for a simple AI pipeline. It works on day 1. By day 60 the platform is on fire. Follow the failures that force every design decision — from dependency counters to CAS, leases, and the outbox.","image":"https://rajkushwaha0.github.io/Personal-Blogs-Website-/blog/og/production-ready-dag-task-scheduler.jpg","datePublished":"2026-07-30","dateModified":"2026-07-30","mainEntityOfPage":{"@type":"WebPage","@id":"https://rajkushwaha0.github.io/Personal-Blogs-Website-/posts/production-ready-dag-task-scheduler/"},"author":{"@type":"Person","name":"Raj Kushwaha","jobTitle":"Backend Engineer","url":"https://www.linkedin.com/in/raj-kushwaha-92611b20a/"},"publisher":{"@type":"Person","name":"Raj Kushwaha"},"keywords":"pipelines, scheduler, architecture, system-design"}</script>
+
+    <script>
+      // Set the theme before first paint so dark-mode readers never see a white flash.
+      (function () {
+        try {
+          var stored = localStorage.getItem('raj-blog-theme')
+          var theme = stored === 'light' || stored === 'dark' ? stored : window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          document.documentElement.dataset.theme = theme
+          if (theme === 'dark') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#101614')
+        } catch (e) {}
+      })()
+    </script>
+
+    <script>
+      // Old HashRouter links (#/posts/...) → path URLs so shares keep working.
+      (function () {
+        var hash = window.location.hash
+        if (hash && hash.charAt(1) === '/') {
+          var base = '/Personal-Blogs-Website-'
+          window.location.replace(base + hash.slice(1))
+        }
+      })()
+    </script>
+    <script type="module" crossorigin src="/Personal-Blogs-Website-/assets/index-C2n9DwvH.js"></script>
+    <link rel="stylesheet" crossorigin href="/Personal-Blogs-Website-/assets/index-Dhoh24i7.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

@@ -60,9 +60,9 @@ export const postSummaries: PostSummary[] = [
     title: 'Welcome to Raj’s Blogs',
     date: '2026-07-24',
     excerpt:
-      'What this blog is about: system design, architecture, and backend engineering explained through real production problems.',
+      'I build media, AI and messaging pipelines. This blog is where I write down what broke, why it broke, and what I changed. Start here for a map of the posts.',
     status: 'published',
-    tags: ['meta'],
+    tags: ['meta', 'about'],
   },
 
   // Upcoming Series: Redis in Production

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/Personal-Blogs-Website-/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f8f6f1" />
+    <title>How Real-Time Collaboration Works: Designing a Google Docs-Style Editor — Raj's Blogs</title>
+    <meta name="description" content="Two users edit the same paragraph at the same millisecond. One deletes it, another formats it, and an admin revokes permissions mid-keystroke. Here is how real-time collaborative editors achieve instant responsiveness and consistent convergence without losing data." />
+    <meta name="author" content="Raj Kushwaha" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://rajkushwaha0.github.io/Personal-Blogs-Website-/posts/how-google-docs-works-real-time-collaboration/" />
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Raj's Blogs" />
+    <meta property="og:url" content="https://rajkushwaha0.github.io/Personal-Blogs-Website-/posts/how-google-docs-works-real-time-collaboration/" />
+    <meta property="og:title" content="How Real-Time Collaboration Works: Designing a Google Docs-Style Editor — Raj's Blogs" />
+    <meta property="og:description" content="Two users edit the same paragraph at the same millisecond. One deletes it, another formats it, and an admin revokes permissions mid-keystroke. Here is how real-time collaborative editors achieve instant responsiveness and consistent convergence without losing data." />
+    <meta property="og:image" content="https://rajkushwaha0.github.io/Personal-Blogs-Website-/blog/og/how-google-docs-works-real-time-collaboration.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="How Real-Time Collaboration Works: Designing a Google Docs-Style Editor — Raj's Blogs" />
+    <meta name="twitter:description" content="Two users edit the same paragraph at the same millisecond. One deletes it, another formats it, and an admin revokes permissions mid-keystroke. Here is how real-time collaborative editors achieve instant responsiveness and consistent convergence without losing data." />
+    <meta name="twitter:image" content="https://rajkushwaha0.github.io/Personal-Blogs-Website-/blog/og/how-google-docs-works-real-time-collaboration.jpg" />
+
+    <!-- Fonts: connect early and load as a normal stylesheet instead of a CSS @import chain -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&family=Source+Sans+3:wght@400..800&display=swap"
+    />
+
+    <!-- Schema.org JSON-LD -->
+    <script type="application/ld+json" id="site-jsonld">{"@context":"https://schema.org","@type":"BlogPosting","headline":"How Real-Time Collaboration Works: Designing a Google Docs-Style Editor","description":"Two users edit the same paragraph at the same millisecond. One deletes it, another formats it, and an admin revokes permissions mid-keystroke. Here is how real-time collaborative editors achieve instant responsiveness and consistent convergence without losing data.","image":"https://rajkushwaha0.github.io/Personal-Blogs-Website-/blog/og/how-google-docs-works-real-time-collaboration.jpg","datePublished":"2026-09-17","dateModified":"2026-09-17","mainEntityOfPage":{"@type":"WebPage","@id":"https://rajkushwaha0.github.io/Personal-Blogs-Website-/posts/how-google-docs-works-real-time-collaboration/"},"author":{"@type":"Person","name":"Raj Kushwaha","jobTitle":"Backend Engineer","url":"https://www.linkedin.com/in/raj-kushwaha-92611b20a/"},"publisher":{"@type":"Person","name":"Raj Kushwaha"},"keywords":"system-design, architecture, distributed-systems, websockets, database"}</script>
+
+    <script>
+      // Set the theme before first paint so dark-mode readers never see a white flash.
+      (function () {
+        try {
+          var stored = localStorage.getItem('raj-blog-theme')
+          var theme = stored === 'light' || stored === 'dark' ? stored : window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          document.documentElement.dataset.theme = theme
+          if (theme === 'dark') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#101614')
+        } catch (e) {}
+      })()
+    </script>
+
+    <script>
+      // Old HashRouter links (#/posts/...) → path URLs so shares keep working.
+      (function () {
+        var hash = window.location.hash
+        if (hash && hash.charAt(1) === '/') {
+          var base = '/Personal-Blogs-Website-'
+          window.location.replace(base + hash.slice(1))
+        }
+      })()
+    </script>
+    <script type="module" crossorigin src="/Personal-Blogs-Website-/assets/index-C2n9DwvH.js"></script>
+    <link rel="stylesheet" crossorigin href="/Personal-Blogs-Website-/assets/index-Dhoh24i7.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

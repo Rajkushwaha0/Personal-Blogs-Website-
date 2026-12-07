@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { DemoShell } from './DemoShell'
 
 type StageStatus = 'pending' | 'done' | 'retrying' | 'dlq' | 'rejected'
 
@@ -18,10 +19,19 @@ const STAGES: Stage[] = [
 
 type Failure = 'none' | 'transient' | 'permanent'
 
+function statusLabel(status: StageStatus) {
+  if (status === 'dlq') return 'dead-letter box'
+  if (status === 'rejected') return 'rejected'
+  if (status === 'retrying') return 'retrying'
+  if (status === 'done') return 'done'
+  return 'waiting'
+}
+
 export default function MediaStageWalkerDemo() {
   const [stages, setStages] = useState<Stage[]>(STAGES)
   const [failure, setFailure] = useState<Failure>('none')
-  const [log, setLog] = useState<string[]>(['video.mp4 is about to upload. Press "Process next stage".'])
+  const [log, setLog] = useState<string[]>(['video.mp4 is about to upload. Press “Process next stage”.'])
+  const [finishedHappy, setFinishedHappy] = useState(false)
 
   const addLog = (line: string) => setLog((prev) => [line, ...prev].slice(0, 7))
 
@@ -29,6 +39,7 @@ export default function MediaStageWalkerDemo() {
   const current = currentIndex >= 0 ? stages[currentIndex] : null
   const halted = stages.some((s) => s.status === 'dlq' || s.status === 'rejected')
   const lastDone = [...stages].reverse().find((s) => s.status === 'done')
+  const inDlq = stages.some((s) => s.status === 'dlq')
 
   const patch = (id: string, p: Partial<Stage>) =>
     setStages((prev) => prev.map((s) => (s.id === id ? { ...s, ...p } : s)))
@@ -51,59 +62,69 @@ export default function MediaStageWalkerDemo() {
 
     if (failure === 'permanent') {
       patch(current.id, { status: 'dlq', attempts })
-      addLog(`${current.label} failed with a permanent error. Retrying cannot help → message moved to the DLQ for a human.`)
+      addLog(`${current.label} failed with a permanent error. Retrying cannot help → moved to the dead-letter box (DLQ) for a human.`)
       return
     }
 
     if (attempts >= MAX_ATTEMPTS) {
       patch(current.id, { status: 'dlq', attempts })
-      addLog(`${current.label} failed ${attempts} times. Retry budget exhausted → DLQ. Nothing downstream ran on bad state.`)
+      addLog(`${current.label} failed ${attempts} times. Retry budget exhausted → dead-letter box (DLQ). Nothing downstream ran on bad state.`)
       return
     }
 
     const backoff = 2 ** attempts
     patch(current.id, { status: 'retrying', attempts })
-    addLog(`${current.label} failed (transient). Attempt ${attempts}/${MAX_ATTEMPTS}. Retry in ~${backoff}s + jitter.`)
+    addLog(`${current.label} failed (temporary glitch). Attempt ${attempts}/${MAX_ATTEMPTS}. Retry in ~${backoff}s + jitter.`)
   }
 
   const duplicate = () => {
     if (!lastDone) return
-    addLog(`Duplicate delivery for ${lastDone.label}: output ${lastDone.key} already exists → skipped. Idempotent, no extra compute.`)
+    addLog(`Same message again for ${lastDone.label}: output ${lastDone.key} already exists → skipped. Safe duplicate.`)
   }
 
   const replay = () => {
     setStages((prev) => prev.map((s) => (s.status === 'dlq' ? { ...s, status: 'pending', attempts: 0 } : s)))
     setFailure('none')
-    addLog('Operator fixed the cause and replayed the DLQ message. Completed stages are skipped thanks to deterministic keys.')
+    addLog('Operator fixed the cause and replayed from the dead-letter box. Completed stages are skipped thanks to deterministic keys.')
   }
 
   const reset = () => {
     setStages(STAGES)
     setFailure('none')
     setLog(['Reset. video.mp4 is about to upload.'])
+    setFinishedHappy(false)
   }
 
   const finished = stages.every((s) => s.status === 'done')
 
-  return (
-    <div className="demo">
-      <div className="demo-header">
-        <div>
-          <div className="demo-title">Walk video.mp4 through the pipeline</div>
-          <p className="demo-hint">
-            Step through each stage. Inject a failure to see retries, the DLQ, and why idempotent keys make
-            duplicates harmless.
-          </p>
-        </div>
-      </div>
+  useEffect(() => {
+    if (finished) setFinishedHappy(true)
+  }, [finished])
 
+  return (
+    <DemoShell
+      title="Walk video.mp4 through the pipeline"
+      goal="Step one file through each stage — then see how retries and the dead-letter box protect the rest."
+      steps={[
+        'Leave “No failure” selected and press “Process next stage” until done.',
+        'Reset, pick “Temporary glitch”, and step again to watch retries.',
+        'After a stage succeeds, try “Redeliver last message” (safe duplicate).',
+      ]}
+      afterSuccess={
+        inDlq
+          ? 'A human can fix the cause, then Replay from the dead-letter box.'
+          : finishedHappy
+            ? 'Happy path done. Reset and inject a temporary or permanent failure next.'
+            : undefined
+      }
+    >
       <ol className="stage-track">
         {stages.map((s, i) => (
           <li key={s.id} className={`stage status-${s.status}${i === currentIndex && !halted ? ' is-current' : ''}`}>
             <span className="stage-dot">{i + 1}</span>
             <span className="stage-label">{s.label}</span>
             <span className="stage-meta">
-              {s.status === 'pending' ? 'waiting' : s.status}
+              {statusLabel(s.status)}
               {s.attempts > 0 && ` · ${s.attempts}x`}
             </span>
           </li>
@@ -113,7 +134,7 @@ export default function MediaStageWalkerDemo() {
       <div className="demo-segmented" role="radiogroup" aria-label="Failure injection">
         {(['none', 'transient', 'permanent'] as Failure[]).map((f) => (
           <button key={f} type="button" role="radio" aria-checked={failure === f} className={failure === f ? 'active' : ''} onClick={() => setFailure(f)}>
-            {f === 'none' ? 'No failure' : f === 'transient' ? 'Transient failure' : 'Permanent failure'}
+            {f === 'none' ? 'No failure' : f === 'transient' ? 'Temporary glitch' : 'Permanent failure'}
           </button>
         ))}
       </div>
@@ -122,18 +143,22 @@ export default function MediaStageWalkerDemo() {
         <button type="button" className="demo-btn" onClick={processNext} disabled={!current || halted}>
           Process next stage
         </button>
-        <button type="button" className="demo-btn ghost" onClick={duplicate} disabled={!lastDone}>
+        <button type="button" className="demo-btn ghost" onClick={duplicate} disabled={!lastDone} title={!lastDone ? 'Finish a stage first' : undefined}>
           Redeliver last message
         </button>
-        {stages.some((s) => s.status === 'dlq') && (
+        {inDlq && (
           <button type="button" className="demo-btn warn" onClick={replay}>
-            Replay from DLQ
+            Replay from dead-letter box
           </button>
         )}
         <button type="button" className="demo-btn ghost" onClick={reset}>
           Reset
         </button>
       </div>
+
+      {!lastDone && !halted && (
+        <p className="demo-disabled-hint">“Redeliver last message” unlocks after a stage finishes.</p>
+      )}
 
       <div className="demo-log" aria-live="polite">
         {finished && <div className="demo-log-line ok">video.mp4 is processed, synced, and tracked in one media document.</div>}
@@ -143,6 +168,6 @@ export default function MediaStageWalkerDemo() {
           </div>
         ))}
       </div>
-    </div>
+    </DemoShell>
   )
 }

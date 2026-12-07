@@ -237,7 +237,7 @@ export const productionDagSchedulerPost: Post = {
       type: 'interactive',
       id: 'dag-counter',
       caption:
-        'Claim and complete tasks. Watch Video’s counter go 2 → 1 → 0 only when both images finish, then try a worker crash and a duplicate message.',
+        'Claim and Complete Prompt, then both images. Watch Video unlock only when its waiting counter hits 0.',
     },
     {
       type: 'paragraph',
@@ -355,6 +355,12 @@ await session.withTransaction(async () => {
       alt: 'Task lifecycle state machine with lease annotations covering waiting on dependencies, ready, running, waiting retry, completed, failed, and cancelled states',
       caption:
         'Happy path and retry path share one idea: claim with an attempt, finish only if that attempt still owns the task.',
+    },
+    {
+      type: 'interactive',
+      id: 'lease-expiry',
+      caption:
+        'Claim, Crash, and watch the lease countdown. The task is not Ready again until the timer hits zero.',
     },
     {
       type: 'paragraph',

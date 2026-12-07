@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { DemoShell } from './DemoShell'
 
 type LogEvent = {
   time: string
@@ -35,11 +36,14 @@ const TEXT_LINES = [
   '14:30:02 Something went wrong',
 ]
 
-type Filter = { kind: 'all' } | { kind: 'correlationId' | 'processId'; value: string }
+type Filter =
+  | { kind: 'all' }
+  | { kind: 'correlationId' | 'processId'; value: string; label: string }
 
 export default function LogExplorerDemo() {
   const [structured, setStructured] = useState(true)
   const [filter, setFilter] = useState<Filter>({ kind: 'all' })
+  const [foundCrash, setFoundCrash] = useState(false)
 
   const visible = useMemo(
     () => (filter.kind === 'all' ? LOGS : LOGS.filter((l) => l[filter.kind] === filter.value)),
@@ -54,27 +58,37 @@ export default function LogExplorerDemo() {
 
   const chips: Filter[] = [
     { kind: 'all' },
-    { kind: 'correlationId', value: 'req-123' },
-    { kind: 'correlationId', value: 'req-119' },
-    { kind: 'processId', value: 'process-456' },
+    { kind: 'correlationId', value: 'req-123', label: 'Follow crashing request' },
+    { kind: 'correlationId', value: 'req-119', label: 'Follow one healthy request' },
+    { kind: 'processId', value: 'process-456', label: 'Same server process' },
   ]
 
-  const chipLabel = (f: Filter) => (f.kind === 'all' ? 'All logs' : `${f.kind}=${f.value}`)
+  const chipLabel = (f: Filter) => (f.kind === 'all' ? 'All logs' : f.label)
   const isActive = (f: Filter) =>
     f.kind === filter.kind && (f.kind === 'all' || (filter.kind !== 'all' && f.value === filter.value))
 
-  return (
-    <div className="demo">
-      <div className="demo-header">
-        <div>
-          <div className="demo-title">Find the request that crashed node-02</div>
-          <p className="demo-hint">
-            Filter by correlationId to follow one request, or by processId to follow the whole journey. Then try
-            the plain-text view.
-          </p>
-        </div>
-      </div>
+  const selectFilter = (f: Filter) => {
+    setFilter(f)
+    if (f.kind === 'correlationId' && f.value === 'req-123') setFoundCrash(true)
+  }
 
+  return (
+    <DemoShell
+      title="Find the request that crashed the server"
+      goal="Follow one request’s story — and notice when the ending never arrives."
+      steps={[
+        'Keep “Structured events” selected.',
+        'Click “Follow crashing request”.',
+        'Spot the missing request.finished line — that silence is the clue.',
+      ]}
+      afterSuccess={
+        foundCrash && structured
+          ? 'Now open “Plain text logs”. Which “Onboarding started” belongs to the crashing customer?'
+          : !structured
+            ? 'Plain text has no IDs. That is why structured events + correlation IDs matter.'
+            : undefined
+      }
+    >
       <div className="demo-segmented" role="radiogroup" aria-label="Log format">
         <button type="button" role="radio" aria-checked={structured} className={structured ? 'active' : ''} onClick={() => setStructured(true)}>
           Structured events
@@ -88,7 +102,7 @@ export default function LogExplorerDemo() {
         <>
           <div className="demo-chips">
             {chips.map((f) => (
-              <button key={chipLabel(f)} type="button" className={`demo-chip ${isActive(f) ? 'active' : ''}`} onClick={() => setFilter(f)}>
+              <button key={chipLabel(f)} type="button" className={`demo-chip ${isActive(f) ? 'active' : ''}`} onClick={() => selectFilter(f)}>
                 {chipLabel(f)}
               </button>
             ))}
@@ -97,7 +111,18 @@ export default function LogExplorerDemo() {
             {visible.map((l) => (
               <div key={`${l.time}-${l.event}`} role="row" className={`log-row level-${l.level}`}>
                 <span role="cell" className="log-time">{l.time}</span>
-                <button type="button" role="cell" className="log-id" onClick={() => setFilter({ kind: 'correlationId', value: l.correlationId })}>
+                <button
+                  type="button"
+                  role="cell"
+                  className="log-id"
+                  onClick={() =>
+                    selectFilter({
+                      kind: 'correlationId',
+                      value: l.correlationId,
+                      label: l.correlationId === 'req-123' ? 'Follow crashing request' : `Follow ${l.correlationId}`,
+                    })
+                  }
+                >
                   {l.correlationId}
                 </button>
                 <span role="cell" className="log-event">{l.event}</span>
@@ -111,7 +136,9 @@ export default function LogExplorerDemo() {
                 <span role="cell" className="log-time">??:??:??</span>
                 <span role="cell" className="log-id">{id}</span>
                 <span role="cell" className="log-event">request.finished</span>
-                <span role="cell" className="log-detail">Never logged. The story stops here — crash, kill, or unhandled error.</span>
+                <span role="cell" className="log-detail">
+                  Never logged. The story stops here — crash, kill, or unhandled error.
+                </span>
               </div>
             ))}
           </div>
@@ -120,10 +147,10 @@ export default function LogExplorerDemo() {
         <>
           <pre className="log-text">{TEXT_LINES.join('\n')}</pre>
           <p className="demo-footnote">
-            No IDs, no route, no payload. Which "Onboarding started" belongs to the customer who called support?
+            No IDs, no route, no payload. Which &quot;Onboarding started&quot; belongs to the customer who called support?
           </p>
         </>
       )}
-    </div>
+    </DemoShell>
   )
 }

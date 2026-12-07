@@ -45,11 +45,164 @@
   line-height: 1.5;
 }
 
+.demo-goal {
+  margin: 0.35rem 0 0;
+  color: var(--ink);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.demo-goal-label {
+  display: inline-block;
+  margin-right: 0.35rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 0.3rem;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: 0.05em;
+}
+
+.demo-steps {
+  margin: 0;
+  padding: 0.75rem 0.9rem 0.75rem 1.7rem;
+  border: 1px dashed var(--line-strong);
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--surface-2, var(--surface)) 80%, transparent);
+  color: var(--ink);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.demo-steps li + li {
+  margin-top: 0.35rem;
+}
+
+.demo-coach {
+  margin: 0;
+  padding: 0.65rem 0.85rem;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 0.55rem 0.55rem 0;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--ink);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
 .demo-footnote {
   margin: 0;
   color: var(--ink-muted);
   font-size: 0.82rem;
   line-height: 1.5;
+}
+
+.demo-disabled-hint {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.demo-big-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 1.1rem 1rem;
+  border-radius: 0.85rem;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border: 1px solid var(--line-strong);
+  text-align: center;
+}
+
+.demo-big-clock-value {
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 6vw, 2.6rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.demo-big-clock-value.good {
+  color: var(--ok, #1a7f4b);
+}
+
+.demo-big-clock-value.bad {
+  color: var(--danger, #b42318);
+}
+
+.demo-stream-words {
+  min-height: 4.5rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.95rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.demo-stream-words .pending {
+  color: var(--ink-muted);
+}
+
+.demo-lease-timer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--line-strong);
+}
+
+.demo-lease-timer strong {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+}
+
+.demo-auth-panel {
+  display: grid;
+  gap: 0.75rem;
+}
+
+@container (min-width: 520px) {
+  .demo-auth-panel {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.demo-auth-card {
+  padding: 0.85rem 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--line-strong);
+}
+
+.demo-auth-card h4 {
+  margin: 0 0 0.4rem;
+  font-size: 0.95rem;
+}
+
+.demo-auth-card p {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.demo-auth-card.rejected {
+  border-color: var(--danger, #b42318);
+  background: color-mix(in srgb, var(--danger, #b42318) 8%, transparent);
+}
+
+.demo-auth-card.ok {
+  border-color: var(--ok, #1a7f4b);
+  background: color-mix(in srgb, var(--ok, #1a7f4b) 8%, transparent);
 }
 
 /* ---------- Buttons ---------- */

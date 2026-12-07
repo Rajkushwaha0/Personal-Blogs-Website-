@@ -299,7 +299,7 @@ app.use((req, res, next) => {
       type: 'interactive',
       id: 'log-explorer',
       caption:
-        'A small fake log stream. Filter by correlationId or processId, click an ID to follow it, and spot the request that never finished.',
+        'Click “Follow crashing request”, spot the missing request.finished line, then compare with plain text logs.',
     },
 
     {

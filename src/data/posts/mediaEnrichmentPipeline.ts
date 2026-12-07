@@ -266,7 +266,7 @@ export const mediaEnrichmentPipelinePost: Post = {
         type: 'interactive',
         id: 'media-stage-walker',
         caption:
-          'Step video.mp4 through the pipeline, inject a transient or permanent failure, redeliver a message, and replay from the dead-letter queue.',
+          'Process each stage with no failure first, then inject a temporary glitch and try redelivering a finished stage.',
       },
       {
         type: 'heading',

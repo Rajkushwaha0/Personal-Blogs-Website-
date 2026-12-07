@@ -281,7 +281,7 @@ export class GenerationWorkerGovernor {
       type: 'interactive',
       id: 'fair-scheduler',
       caption:
-        'Run the same 15 campaigns through three designs. Watch when User B and User C finish, and how many requests the provider rejects.',
+        'Press Run on “Everyone rushes”, then try “Take turns”. Watch when User B finishes and how often the provider says too many requests.',
     },
     {
       type: 'paragraph',
@@ -376,6 +376,12 @@ function calculateBackoffDelay(attempt: number): number {
         'Immediate Interaction: The user immediately sees their first week of content, begins editing captions, and approves visual themes.',
         'Batches 2–31 (Posts 7–186): Generate progressively in the background over the next 15 minutes while the user is actively working.',
       ],
+    },
+    {
+      type: 'interactive',
+      id: 'ttfv-compare',
+      caption:
+        'Same workload, different wait. Compare “Wait for all 186” with “Show first 6” and feel time-to-first-value.',
     },
 
     {

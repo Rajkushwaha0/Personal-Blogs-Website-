@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { DemoShell } from './DemoShell'
 
 type OpKind = 'insert' | 'delete'
 
@@ -77,6 +78,23 @@ function describe(op: Applied) {
   return op.ranges.map((r) => `delete(${r.pos}, ${r.length})`).join(' + ')
 }
 
+type ScenarioId = 'both-insert' | 'insert-delete' | 'custom'
+
+const SCENARIOS: Record<Exclude<ScenarioId, 'custom'>, { doc: string; alice: OpInput; bob: OpInput; first: Client }> = {
+  'both-insert': {
+    doc: 'Hello World',
+    alice: { kind: 'insert', pos: 6, text: 'Beautiful ', length: 5 },
+    bob: { kind: 'insert', pos: 6, text: 'Amazing ', length: 5 },
+    first: 'Alice',
+  },
+  'insert-delete': {
+    doc: 'Hello World',
+    alice: { kind: 'insert', pos: 6, text: 'Beautiful ', length: 5 },
+    bob: { kind: 'delete', pos: 0, text: '', length: 5 },
+    first: 'Bob',
+  },
+}
+
 function OpEditor({ name, op, onChange, docLength }: { name: Client; op: OpInput; onChange: (op: OpInput) => void; docLength: number }) {
   return (
     <div className={`ot-op ot-${name.toLowerCase()}`}>
@@ -108,10 +126,23 @@ function OpEditor({ name, op, onChange, docLength }: { name: Client; op: OpInput
 }
 
 export default function OtPlaygroundDemo() {
-  const [doc, setDoc] = useState('Hello World')
-  const [alice, setAlice] = useState<OpInput>({ kind: 'insert', pos: 6, text: 'Beautiful ', length: 5 })
-  const [bob, setBob] = useState<OpInput>({ kind: 'insert', pos: 6, text: 'Amazing ', length: 5 })
-  const [first, setFirst] = useState<Client>('Alice')
+  const initial = SCENARIOS['both-insert']
+  const [doc, setDoc] = useState(initial.doc)
+  const [alice, setAlice] = useState<OpInput>(initial.alice)
+  const [bob, setBob] = useState<OpInput>(initial.bob)
+  const [first, setFirst] = useState<Client>(initial.first)
+  const [scenario, setScenario] = useState<ScenarioId>('both-insert')
+  const [flippedOnce, setFlippedOnce] = useState(false)
+
+  const applyScenario = (id: Exclude<ScenarioId, 'custom'>) => {
+    const s = SCENARIOS[id]
+    setScenario(id)
+    setDoc(s.doc)
+    setAlice(s.alice)
+    setBob(s.bob)
+    setFirst(s.first)
+    setFlippedOnce(false)
+  }
 
   const result = useMemo(() => {
     const a = toApplied(alice, 'Alice', doc)
@@ -126,20 +157,40 @@ export default function OtPlaygroundDemo() {
   }, [doc, alice, bob, first])
 
   return (
-    <div className="demo">
-      <div className="demo-header">
-        <div>
-          <div className="demo-title">OT playground</div>
-          <p className="demo-hint">
-            Both users edit the same base version at the same time. Change positions, text, or who reaches the
-            server first.
-          </p>
-        </div>
+    <DemoShell
+      title="Two people edit at once"
+      goal="See why the second edit must be transformed — or the document diverges."
+      steps={[
+        'Leave “Both type same spot” selected.',
+        'Flip who reaches the server first.',
+        'Compare the transformed result with the naive (broken) one.',
+      ]}
+      afterSuccess={
+        flippedOnce
+          ? 'Try “Insert vs delete” next. Same rule: transform the later op so both changes survive.'
+          : undefined
+      }
+      footnote="Ties at the same index are broken by client id (Alice before Bob), so every replica orders them the same way."
+    >
+      <div className="demo-chips" role="group" aria-label="Scenarios">
+        <button type="button" className={`demo-chip ${scenario === 'both-insert' ? 'active' : ''}`} onClick={() => applyScenario('both-insert')}>
+          Both type same spot
+        </button>
+        <button type="button" className={`demo-chip ${scenario === 'insert-delete' ? 'active' : ''}`} onClick={() => applyScenario('insert-delete')}>
+          Insert vs delete
+        </button>
       </div>
 
       <label className="demo-field wide">
         <span>Base document (v100)</span>
-        <input type="text" value={doc} onChange={(e) => setDoc(e.target.value)} />
+        <input
+          type="text"
+          value={doc}
+          onChange={(e) => {
+            setDoc(e.target.value)
+            setScenario('custom')
+          }}
+        />
       </label>
       <div className="ot-ruler" aria-hidden="true">
         {doc.split('').map((ch, i) => (
@@ -151,13 +202,39 @@ export default function OtPlaygroundDemo() {
       </div>
 
       <div className="ot-ops">
-        <OpEditor name="Alice" op={alice} onChange={setAlice} docLength={doc.length} />
-        <OpEditor name="Bob" op={bob} onChange={setBob} docLength={doc.length} />
+        <OpEditor
+          name="Alice"
+          op={alice}
+          onChange={(op) => {
+            setAlice(op)
+            setScenario('custom')
+          }}
+          docLength={doc.length}
+        />
+        <OpEditor
+          name="Bob"
+          op={bob}
+          onChange={(op) => {
+            setBob(op)
+            setScenario('custom')
+          }}
+          docLength={doc.length}
+        />
       </div>
 
       <div className="demo-segmented" role="radiogroup" aria-label="Who arrives first">
         {(['Alice', 'Bob'] as Client[]).map((c) => (
-          <button key={c} type="button" role="radio" aria-checked={first === c} className={first === c ? 'active' : ''} onClick={() => setFirst(c)}>
+          <button
+            key={c}
+            type="button"
+            role="radio"
+            aria-checked={first === c}
+            className={first === c ? 'active' : ''}
+            onClick={() => {
+              setFirst(c)
+              setFlippedOnce(true)
+            }}
+          >
             {c} reaches the server first
           </button>
         ))}
@@ -182,7 +259,7 @@ export default function OtPlaygroundDemo() {
 
       <div className="demo-stats">
         <div className="demo-stat">
-          <span className="demo-stat-label">Without transform (naive)</span>
+          <span className="demo-stat-label">Without transform (broken)</span>
           <code className={`demo-stat-value ${result.naive === result.converged ? 'good' : 'bad'}`}>{result.naive}</code>
         </div>
         <div className="demo-stat">
@@ -192,7 +269,6 @@ export default function OtPlaygroundDemo() {
           </code>
         </div>
       </div>
-      <p className="demo-footnote">Ties at the same index are broken by client id (Alice before Bob), so every replica orders them the same way.</p>
-    </div>
+    </DemoShell>
   )
 }

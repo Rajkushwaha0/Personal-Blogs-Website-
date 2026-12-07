@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { DemoShell } from './DemoShell'
 import { useSimulation } from './useSimulation'
 
 const STREAM_SECONDS = 45
@@ -15,6 +16,14 @@ type SimState = {
 
 const START: SimState = { t: 0, queuedPerConn: 0, tokensDelivered: 0, wastedTokens: 0, closedFraction: 0 }
 
+type Scenario = { label: string; producer: number; consumer: number; users: number }
+
+const SCENARIOS: Scenario[] = [
+  { label: 'Slow phone', producer: 80, consumer: 10, users: 200 },
+  { label: 'Fast Wi‑Fi', producer: 80, consumer: 80, users: 50 },
+  { label: 'Launch day', producer: 100, consumer: 8, users: 500 },
+]
+
 function formatBytes(bytes: number) {
   if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`
   if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MB`
@@ -28,6 +37,8 @@ export default function BackpressureDemo() {
   const [backpressure, setBackpressure] = useState(false)
   const [abort, setAbort] = useState(false)
   const [sim, setSim] = useState<SimState>(START)
+  const [showAdvanced, setShowAdvanced] = useState(false)
+  const [activeScenario, setActiveScenario] = useState('Slow phone')
 
   const { running, setRunning } = useSimulation(
     (dt) => {
@@ -57,53 +68,89 @@ export default function BackpressureDemo() {
     setSim(START)
   }
 
+  const applyScenario = (scenario: Scenario) => {
+    setActiveScenario(scenario.label)
+    setProducer(scenario.producer)
+    setConsumer(scenario.consumer)
+    setUsers(scenario.users)
+    reset()
+  }
+
   const closeTabs = () => setSim((s) => ({ ...s, closedFraction: Math.min(1, s.closedFraction + 0.3) }))
 
   const totalQueued = sim.queuedPerConn * users * (1 - sim.closedFraction)
   const gaugeMax = 2 * 1024 ** 3
   const gauge = Math.min(100, (totalQueued / gaugeMax) * 100)
+  const sawGrowth = sim.queuedPerConn > HIGH_WATER_MARK || sim.t > 5
+
+  const afterSuccess = !backpressure && sawGrowth
+    ? 'Memory is climbing. Turn on “Wait for the phone”, press Reset, then Run again.'
+    : backpressure && sawGrowth && !abort
+      ? 'Queue stays small. Next: press “30% close the tab”, then enable “Stop billing when tab closes” and Reset/Run.'
+      : abort && sim.closedFraction > 0
+        ? 'Closed tabs no longer keep burning tokens. That is the ghost-tab fix.'
+        : undefined
 
   return (
-    <div className="demo">
-      <div className="demo-header">
-        <div>
-          <div className="demo-title">Firehose vs straw</div>
-          <p className="demo-hint">
-            Set how fast the model produces and how fast phones read. Toggle backpressure and AbortController, then
-            press Run.
-          </p>
-        </div>
+    <DemoShell
+      title="Firehose vs straw"
+      goal="Stop the server from drowning in unread AI text — and stop paying for tabs people already closed."
+      steps={[
+        'Keep “Slow phone” and press Run once (do not touch sliders yet).',
+        'Watch “Memory waiting to send” grow.',
+        'Turn on “Wait for the phone”, Reset, and Run again.',
+      ]}
+      afterSuccess={afterSuccess}
+      footnote={`Illustrative model: each queued chunk costs ~${BYTES_PER_QUEUED_CHUNK} bytes of overhead. With backpressure each socket stays near the 16 KB high-water mark.`}
+    >
+      <div className="demo-chips" role="group" aria-label="Network scenarios">
+        {SCENARIOS.map((s) => (
+          <button
+            key={s.label}
+            type="button"
+            className={`demo-chip ${activeScenario === s.label ? 'active' : ''}`}
+            onClick={() => applyScenario(s)}
+          >
+            {s.label}
+          </button>
+        ))}
+        <button type="button" className={`demo-chip ${showAdvanced ? 'active' : ''}`} onClick={() => setShowAdvanced((v) => !v)}>
+          {showAdvanced ? 'Hide sliders' : 'Advanced sliders'}
+        </button>
       </div>
 
-      <div className="demo-controls">
-        <label className="demo-range">
-          <span>
-            LLM output <strong>{producer} tok/s</strong>
-          </span>
-          <input type="range" min={10} max={150} value={producer} onChange={(e) => setProducer(+e.target.value)} />
-        </label>
-        <label className="demo-range">
-          <span>
-            Phone reads <strong>{consumer} tok/s</strong>
-          </span>
-          <input type="range" min={1} max={150} value={consumer} onChange={(e) => setConsumer(+e.target.value)} />
-        </label>
-        <label className="demo-range">
-          <span>
-            Slow users <strong>{users}</strong>
-          </span>
-          <input type="range" min={1} max={500} value={users} onChange={(e) => setUsers(+e.target.value)} />
-        </label>
-        <div className="demo-toggles">
-          <label className="demo-switch">
-            <input type="checkbox" checked={backpressure} onChange={(e) => setBackpressure(e.target.checked)} />
-            <span>Backpressure (await 'drain')</span>
+      {showAdvanced && (
+        <div className="demo-controls">
+          <label className="demo-range">
+            <span>
+              AI writes ~<strong>{producer}</strong> words/sec (tok/s)
+            </span>
+            <input type="range" min={10} max={150} value={producer} onChange={(e) => { setProducer(+e.target.value); setActiveScenario('Custom') }} />
           </label>
-          <label className="demo-switch">
-            <input type="checkbox" checked={abort} onChange={(e) => setAbort(e.target.checked)} />
-            <span>AbortController on close</span>
+          <label className="demo-range">
+            <span>
+              Phone can read ~<strong>{consumer}</strong> words/sec
+            </span>
+            <input type="range" min={1} max={150} value={consumer} onChange={(e) => { setConsumer(+e.target.value); setActiveScenario('Custom') }} />
+          </label>
+          <label className="demo-range">
+            <span>
+              Slow users <strong>{users}</strong>
+            </span>
+            <input type="range" min={1} max={500} value={users} onChange={(e) => { setUsers(+e.target.value); setActiveScenario('Custom') }} />
           </label>
         </div>
+      )}
+
+      <div className="demo-toggles">
+        <label className="demo-switch">
+          <input type="checkbox" checked={backpressure} onChange={(e) => setBackpressure(e.target.checked)} />
+          <span>Wait for the phone (backpressure)</span>
+        </label>
+        <label className="demo-switch">
+          <input type="checkbox" checked={abort} onChange={(e) => setAbort(e.target.checked)} />
+          <span>Stop billing when tab closes</span>
+        </label>
       </div>
 
       <div className="demo-actions">
@@ -126,13 +173,13 @@ export default function BackpressureDemo() {
           </span>
         </div>
         <div className="demo-stat">
-          <span className="demo-stat-label">Queued per connection</span>
+          <span className="demo-stat-label">Waiting per connection</span>
           <span className={`demo-stat-value ${!backpressure && sim.queuedPerConn > HIGH_WATER_MARK ? 'bad' : 'good'}`}>
             {formatBytes(sim.queuedPerConn)}
           </span>
         </div>
         <div className="demo-stat">
-          <span className="demo-stat-label">Queued across open sockets</span>
+          <span className="demo-stat-label">Memory waiting to send</span>
           <span className={`demo-stat-value ${backpressure ? 'good' : 'bad'}`}>{formatBytes(totalQueued)}</span>
         </div>
         <div className="demo-stat">
@@ -146,11 +193,6 @@ export default function BackpressureDemo() {
       <div className="demo-gauge" aria-hidden="true">
         <div className={`demo-gauge-fill ${backpressure ? 'good' : 'bad'}`} style={{ width: `${Math.max(gauge, 0.5)}%` }} />
       </div>
-      <p className="demo-footnote">
-        Illustrative model: each queued SSE chunk costs ~{BYTES_PER_QUEUED_CHUNK} bytes including Node's per-write
-        object overhead; with backpressure each socket stays near the 16 KB highWaterMark. Real heap growth also
-        includes SDK buffers and sockets that are never released.
-      </p>
-    </div>
+    </DemoShell>
   )
 }

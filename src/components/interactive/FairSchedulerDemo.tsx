@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { DemoShell } from './DemoShell'
 import { useSimulation } from './useSimulation'
 
 type Strategy = 'naive' | 'fifo' | 'round-robin'
@@ -93,17 +94,25 @@ function step(s: State, dt: number, strategy: Strategy, cap: number): State {
 }
 
 const STRATEGY_LABELS: Record<Strategy, string> = {
-  naive: 'V1: 6 parallel per campaign',
-  fifo: 'Global queue · FIFO',
-  'round-robin': 'Global queue · round-robin',
+  naive: 'Everyone rushes',
+  fifo: 'Line order',
+  'round-robin': 'Take turns',
 }
+
+const CAP_PRESETS = [
+  { label: 'Tight (8)', value: 8 },
+  { label: 'Balanced (24)', value: 24 },
+  { label: 'Near limit (30)', value: 30 },
+]
 
 export default function FairSchedulerDemo() {
   const [strategy, setStrategy] = useState<Strategy>('naive')
   const [cap, setCap] = useState(24)
   const [state, setState] = useState<State>(initialState)
+  const [showAdvanced, setShowAdvanced] = useState(false)
 
   const allDone = CAMPAIGNS.every((c) => state.done[c.id] === c.total)
+  const sawResult = state.t > 0 || allDone
 
   const { running, setRunning } = useSimulation(
     (dt) => setState((s) => step(s, dt, strategy, cap)),
@@ -132,18 +141,31 @@ export default function FairSchedulerDemo() {
     { key: 'O', label: '12 other campaigns · 30 each', done: others.done, total: others.total, finished: undefined },
   ]
 
-  return (
-    <div className="demo">
-      <div className="demo-header">
-        <div>
-          <div className="demo-title">Who gets served next?</div>
-          <p className="demo-hint">
-            15 campaigns hit an AI provider that allows {PROVIDER_LIMIT} requests in flight. Each image takes{' '}
-            {JOB_SECONDS}s. Compare the three designs.
-          </p>
-        </div>
-      </div>
+  const afterSuccess =
+    sawResult && strategy === 'naive'
+      ? 'Now switch to “Take turns”, Reset, and Run again. Watch when User B finishes.'
+      : sawResult && strategy === 'fifo'
+        ? 'User A’s huge job can still hold the line. Try “Take turns” next.'
+        : sawResult && strategy === 'round-robin'
+          ? 'Optional: open Advanced and try a tighter concurrency cap.'
+          : undefined
 
+  return (
+    <DemoShell
+      title="Who gets served next?"
+      goal="See why 15 campaigns rushing the AI provider rejects requests — and how fair turns fix it."
+      steps={[
+        'Leave “Everyone rushes” selected and press Run.',
+        'Watch User B’s finish time and “too many requests”.',
+        'Switch to “Take turns”, Reset, and Run again.',
+      ]}
+      afterSuccess={afterSuccess}
+      footnote={
+        strategy === 'naive'
+          ? 'In the rush design, rejected calls retry immediately, so the rejection counter keeps climbing while the provider is full.'
+          : undefined
+      }
+    >
       <div className="demo-segmented" role="radiogroup" aria-label="Scheduling strategy">
         {(Object.keys(STRATEGY_LABELS) as Strategy[]).map((s) => (
           <button
@@ -160,21 +182,43 @@ export default function FairSchedulerDemo() {
       </div>
 
       {strategy !== 'naive' && (
-        <label className="demo-range">
-          <span>
-            Global concurrency cap <strong>{cap}</strong> (provider limit {PROVIDER_LIMIT})
-          </span>
-          <input
-            type="range"
-            min={4}
-            max={PROVIDER_LIMIT}
-            value={cap}
-            onChange={(e) => {
-              setCap(+e.target.value)
-              reset()
-            }}
-          />
-        </label>
+        <>
+          <div className="demo-chips" role="group" aria-label="Concurrency presets">
+            {CAP_PRESETS.map((p) => (
+              <button
+                key={p.value}
+                type="button"
+                className={`demo-chip ${cap === p.value ? 'active' : ''}`}
+                onClick={() => {
+                  setCap(p.value)
+                  reset()
+                }}
+              >
+                {p.label}
+              </button>
+            ))}
+            <button type="button" className={`demo-chip ${showAdvanced ? 'active' : ''}`} onClick={() => setShowAdvanced((v) => !v)}>
+              {showAdvanced ? 'Hide slider' : 'Advanced slider'}
+            </button>
+          </div>
+          {showAdvanced && (
+            <label className="demo-range">
+              <span>
+                How many jobs at once <strong>{cap}</strong> (provider allows {PROVIDER_LIMIT})
+              </span>
+              <input
+                type="range"
+                min={4}
+                max={PROVIDER_LIMIT}
+                value={cap}
+                onChange={(e) => {
+                  setCap(+e.target.value)
+                  reset()
+                }}
+              />
+            </label>
+          )}
+        </>
       )}
 
       <div className="demo-actions">
@@ -209,24 +253,18 @@ export default function FairSchedulerDemo() {
           <span className="demo-stat-value">{state.t.toFixed(0)}s</span>
         </div>
         <div className="demo-stat">
-          <span className="demo-stat-label">In flight now</span>
+          <span className="demo-stat-label">Jobs in flight now</span>
           <span className="demo-stat-value">
             {state.running.length}/{PROVIDER_LIMIT}
           </span>
         </div>
         <div className="demo-stat">
-          <span className="demo-stat-label">HTTP 429 rejections</span>
+          <span className="demo-stat-label">Provider said too many requests</span>
           <span className={`demo-stat-value ${state.rejected > 0 ? 'bad' : 'good'}`}>
             {state.rejected.toLocaleString()}
           </span>
         </div>
       </div>
-      {strategy === 'naive' && (
-        <p className="demo-footnote">
-          V1 retries a rejected call immediately on the next tick, so the 429 counter keeps climbing while the
-          provider is saturated.
-        </p>
-      )}
-    </div>
+    </DemoShell>
   )
 }

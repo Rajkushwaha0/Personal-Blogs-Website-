@@ -21,7 +21,7 @@ export const welcomeToRajBlogsPost: Post = {
       type: 'callout',
       tone: 'tip',
       title: 'How to get the most out of a post',
-      text: 'Every post starts from a real problem, then walks through the design one failure at a time. Look for the **Try it** boxes: they are small simulations you can poke at. Click any figure to zoom, copy code with one tap, and use the dark mode toggle at the top if you read at night.',
+      text: 'Every post starts from a real problem, then walks through the design one failure at a time. Look for the **Try it** boxes: each one has a short goal and 2–3 steps so you know what to click first. Click any figure to zoom, copy code with one tap, and use the dark mode toggle at the top if you read at night.',
     },
 
     {

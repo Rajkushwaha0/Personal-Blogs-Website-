@@ -115,6 +115,12 @@ export const llmStreamingBackpressurePost: Post = {
         'The Middleman Problem. Proxies buffer small chunks to optimize bandwidth, turning your real-time stream into a delayed batch dump.',
     },
     {
+      type: 'interactive',
+      id: 'proxy-buffer',
+      caption:
+        'Leave buffering on and press Run — the words arrive in one dump. Turn it off and they drip immediately.',
+    },
+    {
       type: 'paragraph',
       text: 'To fix this, we had to explicitly instruct the reverse proxy: "Do not hold these words. Let them pass through immediately."',
     },
@@ -251,7 +257,7 @@ for await (const chunk of openAIStream) {
       type: 'interactive',
       id: 'llm-backpressure',
       caption:
-        'Drag the sliders and toggle backpressure. Without it, every slow socket queues without limit; with it, each one stays near the 16 KB highWaterMark.',
+        'Press Run on “Slow phone”, watch memory climb, then turn on “Wait for the phone” and Run again.',
     },
 
     {

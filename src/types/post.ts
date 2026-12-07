@@ -34,6 +34,10 @@ export type DemoId =
   | 'ot-playground'
   | 'log-explorer'
   | 'media-stage-walker'
+  | 'ttfv-compare'
+  | 'proxy-buffer'
+  | 'lease-expiry'
+  | 'permission-revoke'
 
 export type CalloutTone = 'insight' | 'warning' | 'tip'
 

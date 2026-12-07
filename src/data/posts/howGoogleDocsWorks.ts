@@ -311,7 +311,7 @@ coordinatorNode = ring.lookup(hash(documentId))
       type: 'interactive',
       id: 'ot-playground',
       caption:
-        'Change positions, text, or who reaches the server first. Try an insert against a delete, and see why the naive result diverges.',
+        'Start with “Both type same spot”, flip who arrives first, then compare the transformed result with the broken naive one.',
     },
     {
       type: 'callout',
@@ -657,6 +657,12 @@ coordinatorNode = ring.lookup(hash(documentId))
       │    [Show Access Revoked]    │`,
       language: 'text',
       caption: 'The race condition: an in-flight operation arriving after a permission revocation event',
+    },
+    {
+      type: 'interactive',
+      id: 'permission-revoke',
+      caption:
+        'Revoke Alice, then send her in-flight keystroke. The coordinator rejects it even if the socket is still open.',
     },
     {
       type: 'paragraph',

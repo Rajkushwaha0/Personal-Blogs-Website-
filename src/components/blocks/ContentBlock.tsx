@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 import type { PostContentBlock } from '../../types/post'
 import { slugifyHeading } from '../../utils/slugify'
+import { LazyMount } from '../LazyMount'
 import { diagramRegistry } from '../diagrams'
 import { demoRegistry } from '../interactive'
 import { CodeBlock } from './CodeBlock'
@@ -111,9 +112,15 @@ export function ContentBlock({ block, isFirstMedia }: ContentBlockProps) {
       const Diagram = diagramRegistry[block.id]
       return (
         <figure className="post-diagram">
-          <Suspense fallback={<BlockFallback label="diagram" />}>
-            <Diagram />
-          </Suspense>
+          <LazyMount
+            eager={isFirstMedia}
+            minHeight="14rem"
+            fallback={<BlockFallback label="diagram" />}
+          >
+            <Suspense fallback={<BlockFallback label="diagram" />}>
+              <Diagram />
+            </Suspense>
+          </LazyMount>
           {block.caption && <figcaption>{block.caption}</figcaption>}
         </figure>
       )
@@ -123,9 +130,12 @@ export function ContentBlock({ block, isFirstMedia }: ContentBlockProps) {
       return (
         <figure id={`demo-${block.id}`} className="post-demo">
           <div className="post-demo-badge">Try it</div>
-          <Suspense fallback={<BlockFallback label="interactive demo" />}>
-            <Demo />
-          </Suspense>
+          {/* Demos are heavy — always wait until near viewport, even if first media. */}
+          <LazyMount minHeight="22rem" fallback={<BlockFallback label="interactive demo" />}>
+            <Suspense fallback={<BlockFallback label="interactive demo" />}>
+              <Demo />
+            </Suspense>
+          </LazyMount>
           {block.caption && <figcaption>{block.caption}</figcaption>}
         </figure>
       )

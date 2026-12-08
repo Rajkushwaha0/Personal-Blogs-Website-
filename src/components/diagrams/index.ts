@@ -14,6 +14,29 @@ const dag: Loader = () => import('./dagDiagrams')
 const logging: Loader = () => import('./loggingDiagrams')
 const media: Loader = () => import('./mediaDiagrams')
 const users: Loader = () => import('./usersDiagrams')
+const notif: Loader = () => import('./notificationDiagrams')
+
+/** Chunk loader per diagram id — shared chunks load once per session. */
+const diagramChunkById: Record<DiagramId, Loader> = {
+  'llm-localhost-vs-production': llm,
+  'llm-proxy-buffering': llm,
+  'llm-backpressure-flow': llm,
+  'docs-zero-latency-typing': docs,
+  'docs-collaboration-strategies': docs,
+  'docs-ot-sequence': docs,
+  'dag-failure-timeline': dag,
+  'dag-failure-recovery': dag,
+  'log-incident': logging,
+  'log-unstructured-vs-structured': logging,
+  'log-request-lifecycle': logging,
+  'media-architecture': media,
+  'media-parallel-workers': media,
+  'users-burst-90': users,
+  'notif-architecture': notif,
+  'notif-outbox-lifecycle': notif,
+  'notif-priority-lanes': notif,
+  'notif-failure-matrix': notif,
+}
 
 export const diagramRegistry: Record<DiagramId, LazyExoticComponent<ComponentType>> = {
   'llm-localhost-vs-production': pick(llm, 'LocalhostVsProduction'),
@@ -30,4 +53,13 @@ export const diagramRegistry: Record<DiagramId, LazyExoticComponent<ComponentTyp
   'media-architecture': pick(media, 'MediaArchitecture'),
   'media-parallel-workers': pick(media, 'ParallelWorkers'),
   'users-burst-90': pick(users, 'UsersBurst90'),
+  'notif-architecture': pick(notif, 'NotifArchitecture'),
+  'notif-outbox-lifecycle': pick(notif, 'NotifOutboxLifecycle'),
+  'notif-priority-lanes': pick(notif, 'NotifPriorityLanes'),
+  'notif-failure-matrix': pick(notif, 'NotifFailureMatrix'),
+}
+
+/** Warm the JS chunk for a diagram (no React render). Safe across deploys: Vite hashes change. */
+export function prefetchDiagram(id: DiagramId): Promise<unknown> {
+  return diagramChunkById[id]()
 }

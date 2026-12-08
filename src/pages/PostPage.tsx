@@ -1,6 +1,5 @@
 import { useEffect, useState, useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { getPostBySlug } from '../api/posts'
 import { AuthorCard } from '../components/AuthorCard'
 import { BackToTop } from '../components/BackToTop'
 import { ContentBlock } from '../components/blocks/ContentBlock'
@@ -10,7 +9,7 @@ import { ShareBar } from '../components/ShareBar'
 import { TableOfContents } from '../components/TableOfContents'
 import { AUTHOR, DEFAULT_OG_IMAGE, SITE_URL, ogImageUrl, postUrl } from '../data/site'
 import type { Post } from '../types/post'
-import { getCachedPost } from '../utils/prefetch'
+import { getCachedPost, prefetchPost } from '../utils/prefetch'
 import { getReadingMinutes } from '../utils/readingTime'
 import { useRafThrottle } from '../utils/timing'
 import '../styles/post.css'
@@ -147,11 +146,14 @@ export function PostPage() {
       setPost(currentCached)
       setLoading(false)
       setNotFound(false)
+      // Still warm diagram/demo chunks if hover prefetch raced ahead of asset warm.
+      void prefetchPost(slug)
       return
     }
 
     setLoading(true)
-    getPostBySlug(slug).then((data) => {
+    // prefetchPost loads the post module and warms diagram/demo chunks (session memory only).
+    prefetchPost(slug).then((data) => {
       if (cancelled) return
       if (!data) {
         setNotFound(true)

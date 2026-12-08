@@ -26,6 +26,10 @@ export type DiagramId =
   | 'media-architecture'
   | 'media-parallel-workers'
   | 'users-burst-90'
+  | 'notif-architecture'
+  | 'notif-outbox-lifecycle'
+  | 'notif-priority-lanes'
+  | 'notif-failure-matrix'
 
 export type DemoId =
   | 'dag-counter'
@@ -38,6 +42,7 @@ export type DemoId =
   | 'proxy-buffer'
   | 'lease-expiry'
   | 'permission-revoke'
+  | 'notification-pipeline'
 
 export type CalloutTone = 'insight' | 'warning' | 'tip'
 

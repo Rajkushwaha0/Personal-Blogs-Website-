@@ -76,7 +76,7 @@ export const welcomeToRajBlogsPost: Post = {
           'Notifications',
           'Never lose an event, never send it twice',
           'Transactional outbox, SQS, Lambda, SES, Slack',
-          '750+ notifications a day with no dual-write gap',
+          '750+ notifications a day with no dual-write gap — [full write-up](/posts/building-a-notification-service-that-handles-10-million)',
         ],
         [
           'Integrations and publishing',
@@ -132,6 +132,7 @@ export const welcomeToRajBlogsPost: Post = {
       type: 'list',
       ordered: true,
       items: [
+        '[Building a Notification Service That Can Handle 10 Million Notifications](/posts/building-a-notification-service-that-handles-10-million): read this for transactional outbox, priority lanes, chunked fan-out and delivery tracking. Break the playground on purpose.',
         '[We Had 15 Users and Our AI Pipeline Started Falling Apart](/posts/we-had-15-users-and-our-ai-pipeline-started-falling-apart): read this for concurrency limits, fairness and why one big campaign should not block a small one. It has a simulator.',
         '[The 500-User Launch That Melted Our Servers](/posts/streaming-llm-tokens-without-melting-your-servers): read this for streaming, backpressure and cancelling work when the user leaves. It has a simulator.',
         '[How Production Workflow Schedulers Actually Work](/posts/production-ready-dag-task-scheduler): read this for dependency graphs, leases, retries and the outbox. You can step through a DAG yourself.',

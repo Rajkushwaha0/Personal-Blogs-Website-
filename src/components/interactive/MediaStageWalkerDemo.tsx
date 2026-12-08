@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { DemoShell } from './DemoShell'
+import { QueueViz } from './QueueViz'
 
 type StageStatus = 'pending' | 'done' | 'retrying' | 'dlq' | 'rejected'
 
@@ -154,6 +155,23 @@ export default function MediaStageWalkerDemo() {
         <button type="button" className="demo-btn ghost" onClick={reset}>
           Reset
         </button>
+      </div>
+
+      <div className="demo-queue-row">
+        <QueueViz
+          title="Upcoming / retrying"
+          items={stages.filter((s) => s.status === 'pending' || s.status === 'retrying').map((s) => s.label)}
+          maxVisible={5}
+          emptyLabel="No stages waiting"
+          tone="active"
+        />
+        <QueueViz
+          title="Dead-letter box"
+          items={stages.filter((s) => s.status === 'dlq' || s.status === 'rejected').map((s) => s.label)}
+          maxVisible={5}
+          emptyLabel="DLQ empty"
+          tone="dlq"
+        />
       </div>
 
       {!lastDone && !halted && (

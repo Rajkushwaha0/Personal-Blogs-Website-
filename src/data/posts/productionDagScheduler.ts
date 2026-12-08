@@ -237,7 +237,7 @@ export const productionDagSchedulerPost: Post = {
       type: 'interactive',
       id: 'dag-counter',
       caption:
-        'Claim and Complete Prompt, then both images. Watch Video unlock only when its waiting counter hits 0.',
+        'Press Run once. Linear retries an error and finishes; Parallel shows random picks, claim races, and crashes.',
     },
     {
       type: 'paragraph',
@@ -360,7 +360,7 @@ await session.withTransaction(async () => {
       type: 'interactive',
       id: 'lease-expiry',
       caption:
-        'Claim, Crash, and watch the lease countdown. The task is not Ready again until the timer hits zero.',
+        'Two workers race one task. A second claim is blocked until the lease expires after a crash.',
     },
     {
       type: 'paragraph',

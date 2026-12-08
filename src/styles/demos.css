@@ -1001,3 +1001,238 @@ span.log-id {
   font-family: var(--font-mono);
   font-size: 0.72rem;
 }
+
+/* ---------- Simulator guts panels ---------- */
+
+.demo-guts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+@container (min-width: 36rem) {
+  .demo-guts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.demo-gut {
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.7rem;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  min-width: 0;
+}
+
+.demo-gut-label {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 0.2rem;
+}
+
+.demo-gut-value {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.demo-gut-value.good {
+  color: var(--ok, #1a7f4b);
+}
+
+.demo-gut-value.bad {
+  color: var(--danger, #b42318);
+}
+
+.demo-lanes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.demo-lane {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr auto;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.85rem;
+}
+
+.demo-lane-name {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.demo-lane-track {
+  height: 0.55rem;
+  border-radius: 9999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.demo-lane-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.15s linear;
+}
+
+.demo-lane-fill.bad {
+  background: var(--danger, #b42318);
+}
+
+.demo-lane-fill.good {
+  background: var(--ok, #1a7f4b);
+}
+
+.demo-lane-meta {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.demo-queue-lanes {
+  display: grid;
+  gap: 0.55rem;
+}
+
+@container (min-width: 36rem) {
+  .demo-queue-lanes {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.demo-queue-box {
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  min-height: 4.5rem;
+}
+
+.demo-queue-box h4 {
+  margin: 0 0 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.demo-queue-box p {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.demo-queue-box.dlq {
+  border-color: color-mix(in srgb, var(--danger, #b42318) 45%, var(--line-strong));
+}
+
+.demo-queue-box.dlq.has-items {
+  background: color-mix(in srgb, var(--danger, #b42318) 10%, var(--surface-2));
+}
+
+.demo-parallel-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.demo-parallel-pair .demo-queue-box {
+  min-height: 3.5rem;
+}
+
+.demo-queue-viz {
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  min-width: 0;
+}
+
+.demo-queue-viz.tone-dlq {
+  border-color: color-mix(in srgb, var(--danger, #b42318) 45%, var(--line-strong));
+}
+
+.demo-queue-viz.tone-active {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line-strong));
+}
+
+.demo-queue-viz-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+}
+
+.demo-queue-viz-head h4 {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.demo-queue-viz-head span {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+
+.demo-queue-viz-empty {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.82rem;
+}
+
+.demo-queue-viz-track {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.demo-queue-box-item {
+  max-width: 7.5rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.45rem;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.demo-queue-viz.tone-dlq .demo-queue-box-item {
+  border-color: color-mix(in srgb, var(--danger, #b42318) 35%, var(--line));
+}
+
+.demo-queue-box-more {
+  padding: 0.35rem 0.5rem;
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.demo-queue-row {
+  display: grid;
+  gap: 0.55rem;
+}
+
+@container (min-width: 36rem) {
+  .demo-queue-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}

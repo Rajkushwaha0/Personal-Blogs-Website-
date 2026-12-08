@@ -1,0 +1,1 @@
+import{m as e,p as t}from"./index-D6UC_F8Y.js";var n=e(t(),1);function r(e,t,r=100,i=1){let[a,o]=(0,n.useState)(!1),s=(0,n.useRef)(e);return(0,n.useEffect)(()=>{s.current=e}),(0,n.useEffect)(()=>{if(!a||t)return;let e=window.setInterval(()=>s.current(r/1e3*i),r);return()=>window.clearInterval(e)},[a,t,r,i]),{running:a&&!t,setRunning:o}}export{r as t};

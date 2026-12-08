@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { DemoShell } from './DemoShell'
+import { useSimulation } from './useSimulation'
 
 type LogEvent = {
   time: string
@@ -11,7 +12,7 @@ type LogEvent = {
   level: 'info' | 'error'
 }
 
-const LOGS: LogEvent[] = [
+const SEED: LogEvent[] = [
   { time: '14:29:58.102', correlationId: 'req-101', processId: 'process-456', event: 'request.incoming', route: 'POST /api/auth/login', detail: 'body: { email: "[REDACTED]", password: "[REDACTED]" }', level: 'info' },
   { time: '14:29:58.161', correlationId: 'req-118', processId: 'process-901', event: 'request.incoming', route: 'GET /api/profile', detail: 'query: {}', level: 'info' },
   { time: '14:29:58.240', correlationId: 'req-101', processId: 'process-456', event: 'request.finished', route: 'POST /api/auth/login', detail: 'statusCode: 200 · 138 ms', level: 'info' },
@@ -23,6 +24,15 @@ const LOGS: LogEvent[] = [
   { time: '14:30:02.402', correlationId: 'req-123', processId: 'process-456', event: 'database.query.started', route: 'POST /api/onboarding/u-42', detail: 'INSERT INTO accounts …', level: 'info' },
   { time: '14:30:02.481', correlationId: 'req-123', processId: 'process-456', event: 'database.query.failed', route: 'POST /api/onboarding/u-42', detail: 'DB_CONNECTION_ERROR · ECONNREFUSED 10.0.3.12:5432', level: 'error' },
   { time: '14:30:02.512', correlationId: 'req-120', processId: 'process-903', event: 'request.finished', route: 'GET /api/documents', detail: 'statusCode: 200 · 202 ms', level: 'info' },
+]
+
+const LIVE_TAIL: LogEvent[] = [
+  { time: '14:30:03.100', correlationId: 'req-124', processId: 'process-901', event: 'request.incoming', route: 'GET /api/health', detail: 'ok', level: 'info' },
+  { time: '14:30:03.140', correlationId: 'req-124', processId: 'process-901', event: 'request.finished', route: 'GET /api/health', detail: 'statusCode: 200 · 40 ms', level: 'info' },
+  { time: '14:30:03.400', correlationId: 'req-125', processId: 'process-903', event: 'request.incoming', route: 'GET /api/feed', detail: 'query: { page: 1 }', level: 'info' },
+  { time: '14:30:03.520', correlationId: 'req-125', processId: 'process-903', event: 'request.finished', route: 'GET /api/feed', detail: 'statusCode: 200 · 120 ms', level: 'info' },
+  { time: '14:30:04.010', correlationId: 'req-126', processId: 'process-902', event: 'request.incoming', route: 'POST /api/events', detail: 'body: { type: "view" }', level: 'info' },
+  { time: '14:30:04.080', correlationId: 'req-126', processId: 'process-902', event: 'request.finished', route: 'POST /api/events', detail: 'statusCode: 202 · 70 ms', level: 'info' },
 ]
 
 const TEXT_LINES = [
@@ -44,10 +54,28 @@ export default function LogExplorerDemo() {
   const [structured, setStructured] = useState(true)
   const [filter, setFilter] = useState<Filter>({ kind: 'all' })
   const [foundCrash, setFoundCrash] = useState(false)
+  const [logs, setLogs] = useState<LogEvent[]>(SEED)
+  const [liveIndex, setLiveIndex] = useState(0)
+
+  const liveDone = liveIndex >= LIVE_TAIL.length
+
+  const { running, setRunning } = useSimulation(
+    () => {
+      setLiveIndex((i) => {
+        if (i >= LIVE_TAIL.length) return i
+        const event = LIVE_TAIL[i]
+        queueMicrotask(() => setLogs((prev) => [...prev, event]))
+        return i + 1
+      })
+    },
+    liveDone,
+    1200,
+    1,
+  )
 
   const visible = useMemo(
-    () => (filter.kind === 'all' ? LOGS : LOGS.filter((l) => l[filter.kind] === filter.value)),
-    [filter],
+    () => (filter.kind === 'all' ? logs : logs.filter((l) => l[filter.kind] === filter.value)),
+    [filter, logs],
   )
 
   const missingFinish = useMemo(() => {
@@ -72,18 +100,24 @@ export default function LogExplorerDemo() {
     if (f.kind === 'correlationId' && f.value === 'req-123') setFoundCrash(true)
   }
 
+  const resetLive = () => {
+    setRunning(false)
+    setLogs(SEED)
+    setLiveIndex(0)
+  }
+
   return (
     <DemoShell
       title="Find the request that crashed the server"
-      goal="Follow one request’s story — and notice when the ending never arrives."
+      goal="Follow one request under live traffic — and notice when the ending never arrives."
       steps={[
-        'Keep “Structured events” selected.',
+        'Press “Live traffic” to append healthy requests after the incident.',
         'Click “Follow crashing request”.',
-        'Spot the missing request.finished line — that silence is the clue.',
+        'Spot the missing request.finished — silence is the clue.',
       ]}
       afterSuccess={
         foundCrash && structured
-          ? 'Now open “Plain text logs”. Which “Onboarding started” belongs to the crashing customer?'
+          ? 'Live traffic keeps flowing, but req-123 never finished. Now compare Plain text logs.'
           : !structured
             ? 'Plain text has no IDs. That is why structured events + correlation IDs matter.'
             : undefined
@@ -98,6 +132,38 @@ export default function LogExplorerDemo() {
         </button>
       </div>
 
+      {structured && (
+        <div className="demo-actions">
+          <button type="button" className="demo-btn" onClick={() => setRunning(!running)} disabled={liveDone}>
+            {running ? 'Pause live traffic' : liveIndex > 0 ? 'Resume live traffic' : 'Live traffic'}
+          </button>
+          <button type="button" className="demo-btn ghost" onClick={resetLive}>
+            Reset stream
+          </button>
+        </div>
+      )}
+
+      <div className="demo-guts">
+        <div className="demo-gut">
+          <span className="demo-gut-label">Events shown</span>
+          <span className="demo-gut-value">{visible.length}</span>
+        </div>
+        <div className="demo-gut">
+          <span className="demo-gut-label">Missing finish</span>
+          <span className={`demo-gut-value ${missingFinish.size > 0 ? 'bad' : 'good'}`}>{missingFinish.size}</span>
+        </div>
+        <div className="demo-gut">
+          <span className="demo-gut-label">Live appended</span>
+          <span className="demo-gut-value">{liveIndex}/{LIVE_TAIL.length}</span>
+        </div>
+        <div className="demo-gut">
+          <span className="demo-gut-label">Filter</span>
+          <span className="demo-gut-value" style={{ fontSize: '0.85rem' }}>
+            {filter.kind === 'all' ? 'all' : filter.value}
+          </span>
+        </div>
+      </div>
+
       {structured ? (
         <>
           <div className="demo-chips">
@@ -109,7 +175,7 @@ export default function LogExplorerDemo() {
           </div>
           <div className="log-table" role="table" aria-label="Log events">
             {visible.map((l) => (
-              <div key={`${l.time}-${l.event}`} role="row" className={`log-row level-${l.level}`}>
+              <div key={`${l.time}-${l.event}-${l.correlationId}`} role="row" className={`log-row level-${l.level}`}>
                 <span role="cell" className="log-time">{l.time}</span>
                 <button
                   type="button"

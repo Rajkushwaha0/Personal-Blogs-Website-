@@ -170,12 +170,22 @@ export function PostPage() {
 
   const headings = useMemo(() => {
     if (!post || !Array.isArray(post.content)) return []
-    return post.content
-      .filter(
-        (block): block is { type: 'heading'; text: string; level?: 2 | 3 } =>
-          block.type === 'heading' && block.level !== 3,
-      )
-      .map((b) => b.text)
+    const items: { text: string; hasTryIt: boolean; tryItId?: string }[] = []
+    let current: { text: string; hasTryIt: boolean; tryItId?: string } | null = null
+
+    for (const block of post.content) {
+      if (block.type === 'heading' && block.level !== 3) {
+        current = { text: block.text, hasTryIt: false }
+        items.push(current)
+        continue
+      }
+      if (block.type === 'interactive' && current && !current.tryItId) {
+        current.hasTryIt = true
+        current.tryItId = `demo-${block.id}`
+      }
+    }
+
+    return items
   }, [post])
 
   const readingMinutes = useMemo(() => (post ? getReadingMinutes(post) : 0), [post])

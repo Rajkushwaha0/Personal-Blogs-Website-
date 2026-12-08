@@ -1,16 +1,41 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DemoShell } from './DemoShell'
+import { InternalLog } from './InternalLog'
 import { useSimulation } from './useSimulation'
 
 type Phase = 'ready' | 'running' | 'crashed' | 'ready-again' | 'completed'
 
-const LEASE_SECONDS = 5
+const LEASE_SECONDS = 8
 
-type Sim = { phase: Phase; attempt: number; leaseLeft: number }
+type Sim = {
+  phase: Phase
+  attempt: number
+  leaseLeft: number
+  owner: 'W1' | 'W2' | null
+  blockedClaims: number
+  lastBlockMsg: string
+}
+
+const START: Sim = {
+  phase: 'ready',
+  attempt: 0,
+  leaseLeft: LEASE_SECONDS,
+  owner: null,
+  blockedClaims: 0,
+  lastBlockMsg: '',
+}
 
 export default function LeaseExpiryDemo() {
-  const [sim, setSim] = useState<Sim>({ phase: 'ready', attempt: 0, leaseLeft: LEASE_SECONDS })
+  const [sim, setSim] = useState<Sim>(START)
+  const [log, setLog] = useState<string[]>(['Claim a worker — internal lease / CAS decisions appear below.'])
+  const seen = useRef(new Set<string>())
   const waitingOnLease = sim.phase === 'crashed'
+
+  const pushLog = (key: string, line: string) => {
+    if (seen.current.has(key)) return
+    seen.current.add(key)
+    setLog((prev) => [line, ...prev].slice(0, 8))
+  }
 
   const { running, setRunning } = useSimulation(
     (dt) => {
@@ -18,66 +43,126 @@ export default function LeaseExpiryDemo() {
         if (prev.phase !== 'crashed') return prev
         const leaseLeft = Math.max(0, prev.leaseLeft - dt)
         if (leaseLeft <= 0) {
-          return { ...prev, leaseLeft: 0, phase: 'ready-again' }
+          return { ...prev, leaseLeft: 0, phase: 'ready-again', owner: null }
         }
         return { ...prev, leaseLeft }
       })
     },
     !waitingOnLease || sim.leaseLeft <= 0,
-    100,
-    1,
+    140,
+    0.75,
   )
 
-  const claim = () => {
-    setSim((prev) => ({
-      phase: 'running',
-      attempt: prev.attempt + 1,
-      leaseLeft: LEASE_SECONDS,
-    }))
+  useEffect(() => {
+    if (sim.phase === 'crashed' && sim.leaseLeft > 0) {
+      const bucket = Math.floor(sim.leaseLeft)
+      pushLog(
+        `lease-tick-${sim.attempt}-${bucket}`,
+        `Reconciler watching lease… ${sim.leaseLeft.toFixed(1)}s left before ${sim.owner}'s attempt #${sim.attempt} expires.`,
+      )
+    }
+    if (sim.phase === 'ready-again') {
+      pushLog(`expired-${sim.attempt}`, `Lease expired internally — task READY again. Stale attempt #${sim.attempt} can no longer complete.`)
+    }
+  }, [sim.phase, sim.leaseLeft, sim.attempt, sim.owner])
+
+  const claim = (worker: 'W1' | 'W2') => {
+    setSim((prev) => {
+      if (prev.phase === 'running' || prev.phase === 'crashed') {
+        const msg = `${worker} tried to claim — blocked. Lease held by ${prev.owner} (attempt #${prev.attempt}).`
+        queueMicrotask(() => pushLog(`block-${prev.attempt}-${worker}-${prev.blockedClaims}`, `CAS matched 0 docs: ${msg}`))
+        return {
+          ...prev,
+          blockedClaims: prev.blockedClaims + 1,
+          lastBlockMsg: msg,
+        }
+      }
+      if (prev.phase !== 'ready' && prev.phase !== 'ready-again') return prev
+      const attempt = prev.attempt + 1
+      const msg = `${worker} claimed the task (attempt #${attempt}) — lease started for ${LEASE_SECONDS}s.`
+      queueMicrotask(() => pushLog(`claim-${attempt}`, msg))
+      return {
+        ...prev,
+        phase: 'running',
+        attempt,
+        leaseLeft: LEASE_SECONDS,
+        owner: worker,
+        lastBlockMsg: msg,
+      }
+    })
     setRunning(false)
   }
 
   const crash = () => {
-    setSim((prev) => ({ ...prev, phase: 'crashed', leaseLeft: LEASE_SECONDS }))
+    setSim((prev) => {
+      const attempt = prev.attempt
+      const owner = prev.owner
+      const msg = `${owner} crashed. Lease still reserved until timer hits 0.`
+      queueMicrotask(() =>
+        pushLog(`crash-${attempt}`, `${msg} (visibility timeout ≠ ownership — lease is ownership.)`),
+      )
+      return {
+        ...prev,
+        phase: 'crashed',
+        leaseLeft: LEASE_SECONDS,
+        lastBlockMsg: msg,
+      }
+    })
     setRunning(true)
   }
 
   const complete = () => {
-    setSim((prev) => ({ ...prev, phase: 'completed' }))
+    setSim((prev) => {
+      const attempt = prev.attempt
+      const owner = prev.owner
+      const msg = `${owner} finalized attempt #${attempt}.`
+      queueMicrotask(() =>
+        pushLog(`complete-${attempt}`, `${msg} Completion CAS requires matching attemptId + lease.`),
+      )
+      return {
+        ...prev,
+        phase: 'completed',
+        lastBlockMsg: msg,
+      }
+    })
     setRunning(false)
   }
 
   const reset = () => {
     setRunning(false)
-    setSim({ phase: 'ready', attempt: 0, leaseLeft: LEASE_SECONDS })
+    setSim(START)
+    seen.current = new Set()
+    setLog(['Reset. Claim a worker to start a lease.'])
   }
 
   const statusLabel =
     sim.phase === 'ready'
       ? 'Ready — waiting for a worker'
       : sim.phase === 'running'
-        ? `Running · attempt #${sim.attempt} holds the lease`
+        ? `Running · ${sim.owner} holds attempt #${sim.attempt}`
         : sim.phase === 'crashed'
-          ? 'Worker crashed — lease still reserved'
+          ? `${sim.owner} crashed — lease still reserved`
           : sim.phase === 'ready-again'
             ? 'Lease expired — task Ready again'
-            : `Completed by attempt #${sim.attempt}`
+            : `Completed by ${sim.owner} · attempt #${sim.attempt}`
 
   return (
     <DemoShell
       title="Crash ≠ free immediately"
-      goal="A crashed worker still “owns” the task until its lease timer expires."
+      goal="Two workers race one task. Only the lease owner may finish — a second claim is blocked until expiry."
       steps={[
-        'Press Claim to start the task (lease begins).',
-        'Press Crash. Notice it is not Ready yet.',
-        'Watch the countdown. When it hits 0, Claim again with a new attempt.',
+        'Press Claim as Worker 1.',
+        'Press “Worker 2 tries claim” — it should be blocked.',
+        'Crash Worker 1, watch the timer, then Claim as Worker 2.',
       ]}
       afterSuccess={
         sim.phase === 'ready-again'
-          ? 'Now Claim again — you get a new attempt id. Only the owning attempt may Complete.'
-          : sim.phase === 'completed'
-            ? 'Completion is also lease-aware: a stale attempt cannot finalize after expiry.'
-            : undefined
+          ? 'Lease free. Claim as Worker 2 — new attempt id. Stale Worker 1 cannot finalize.'
+          : sim.blockedClaims > 0 && sim.phase === 'running'
+            ? 'Good — second worker was blocked. Now Crash Worker 1 to start the lease countdown.'
+            : sim.phase === 'completed'
+              ? 'Only the owning attempt finalized. That is lease + attemptId correctness.'
+              : undefined
       }
     >
       <div className="demo-lease-timer">
@@ -96,17 +181,27 @@ export default function LeaseExpiryDemo() {
 
       <div className="demo-actions">
         {(sim.phase === 'ready' || sim.phase === 'ready-again') && (
-          <button type="button" className="demo-btn" onClick={claim}>
-            Claim
+          <>
+            <button type="button" className="demo-btn" onClick={() => claim('W1')}>
+              Worker 1 claims
+            </button>
+            <button type="button" className="demo-btn" onClick={() => claim('W2')}>
+              Worker 2 claims
+            </button>
+          </>
+        )}
+        {(sim.phase === 'running' || sim.phase === 'crashed') && (
+          <button type="button" className="demo-btn ghost" onClick={() => claim(sim.owner === 'W1' ? 'W2' : 'W1')}>
+            Other worker tries claim
           </button>
         )}
         {sim.phase === 'running' && (
           <>
             <button type="button" className="demo-btn" onClick={complete}>
-              Complete
+              Owner completes
             </button>
             <button type="button" className="demo-btn warn" onClick={crash}>
-              Crash worker
+              Crash owner
             </button>
           </>
         )}
@@ -125,24 +220,29 @@ export default function LeaseExpiryDemo() {
         </button>
       </div>
 
-      <div className="demo-stats">
-        <div className="demo-stat">
-          <span className="demo-stat-label">Attempt id</span>
-          <span className="demo-stat-value">{sim.attempt > 0 ? `#${sim.attempt}` : 'none yet'}</span>
+      <div className="demo-guts">
+        <div className="demo-gut">
+          <span className="demo-gut-label">Lease owner</span>
+          <span className="demo-gut-value">{sim.owner ?? '—'}</span>
         </div>
-        <div className="demo-stat">
-          <span className="demo-stat-label">Who can finish it?</span>
-          <span className="demo-stat-value">
-            {sim.phase === 'running' || sim.phase === 'crashed'
-              ? `Only attempt #${sim.attempt}`
-              : sim.phase === 'ready-again'
-                ? 'Next claim gets a new attempt'
-                : sim.phase === 'completed'
-                  ? `Attempt #${sim.attempt} finalized`
-                  : 'Nobody yet'}
+        <div className="demo-gut">
+          <span className="demo-gut-label">Attempt id</span>
+          <span className="demo-gut-value">{sim.attempt > 0 ? `#${sim.attempt}` : 'none'}</span>
+        </div>
+        <div className="demo-gut">
+          <span className="demo-gut-label">Blocked claims</span>
+          <span className={`demo-gut-value ${sim.blockedClaims > 0 ? 'bad' : 'good'}`}>{sim.blockedClaims}</span>
+        </div>
+        <div className="demo-gut">
+          <span className="demo-gut-label">Who can finish?</span>
+          <span className="demo-gut-value">
+            {sim.phase === 'running' || sim.phase === 'crashed' ? sim.owner : sim.phase === 'completed' ? sim.owner : 'nobody'}
           </span>
         </div>
       </div>
+
+      {sim.lastBlockMsg && <p className="demo-coach">{sim.lastBlockMsg}</p>}
+      <InternalLog lines={log} ok={sim.phase === 'completed' || sim.phase === 'ready-again'} />
     </DemoShell>
   )
 }

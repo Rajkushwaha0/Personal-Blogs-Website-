@@ -118,7 +118,7 @@ export const llmStreamingBackpressurePost: Post = {
       type: 'interactive',
       id: 'proxy-buffer',
       caption:
-        'Leave buffering on and press Run — the words arrive in one dump. Turn it off and they drip immediately.',
+        'Watch LLM → Proxy → Browser. With buffering on, the browser stays empty until the proxy dumps everything.',
     },
     {
       type: 'paragraph',
@@ -257,7 +257,7 @@ for await (const chunk of openAIStream) {
       type: 'interactive',
       id: 'llm-backpressure',
       caption:
-        'Press Run on “Slow phone”, watch memory climb, then turn on “Wait for the phone” and Run again.',
+        'Run Steady or Spike traffic. Watch each connection lane fill, then turn on backpressure and stop billing on close.',
     },
 
     {

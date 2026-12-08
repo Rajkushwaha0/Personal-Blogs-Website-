@@ -281,7 +281,7 @@ export class GenerationWorkerGovernor {
       type: 'interactive',
       id: 'fair-scheduler',
       caption:
-        'Press Run on “Everyone rushes”, then try “Take turns”. Watch when User B finishes and how often the provider says too many requests.',
+        'Compare Linear vs Parallel vs Concurrent rush, then add a global queue. Watch waiting, in-flight, rejects, and when User B finishes.',
     },
     {
       type: 'paragraph',
@@ -381,7 +381,7 @@ function calculateBackoffDelay(attempt: number): number {
       type: 'interactive',
       id: 'ttfv-compare',
       caption:
-        'Same workload, different wait. Compare “Wait for all 186” with “Show first 6” and feel time-to-first-value.',
+        'Compare waiting for all 186 vs Batch 1. When first value unlocks, the background queue keeps draining.',
     },
 
     {

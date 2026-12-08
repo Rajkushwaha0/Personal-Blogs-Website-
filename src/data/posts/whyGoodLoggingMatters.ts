@@ -299,7 +299,7 @@ app.use((req, res, next) => {
       type: 'interactive',
       id: 'log-explorer',
       caption:
-        'Click “Follow crashing request”, spot the missing request.finished line, then compare with plain text logs.',
+        'Start live traffic, follow the crashing request, spot the missing finish — then compare plain text logs.',
     },
 
     {

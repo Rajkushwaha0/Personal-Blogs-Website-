@@ -121,7 +121,7 @@ export function ContentBlock({ block, isFirstMedia }: ContentBlockProps) {
     case 'interactive': {
       const Demo = demoRegistry[block.id]
       return (
-        <figure className="post-demo">
+        <figure id={`demo-${block.id}`} className="post-demo">
           <div className="post-demo-badge">Try it</div>
           <Suspense fallback={<BlockFallback label="interactive demo" />}>
             <Demo />

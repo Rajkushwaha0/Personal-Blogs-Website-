@@ -1,0 +1,1 @@
+import{n as e}from"./index-D6UC_F8Y.js";var t=e();function n({lines:e,ok:n}){return e.length===0?null:(0,t.jsxs)(`div`,{className:`demo-log`,"aria-live":`polite`,children:[n&&(0,t.jsx)(`div`,{className:`demo-log-line ok`,children:`Internal run finished.`}),e.map((e,n)=>(0,t.jsx)(`div`,{className:`demo-log-line`,children:e},`${n}-${e}`))]})}export{n as t};

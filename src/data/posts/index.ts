@@ -2,6 +2,15 @@ import type { PostSummary } from '../../types/post'
 
 export const postSummaries: PostSummary[] = [
   {
+    slug: 'building-a-production-otp-login-system',
+    title: 'Building a Production OTP Login System',
+    date: '2026-12-11',
+    excerpt:
+      'From Math.random() + sendEmail() to challenges, attempt limits, LOCKED challenges, Redis cooldown/quotas, HMAC-then-consume, and P0 delivery — with a simple playground that gets the math right.',
+    status: 'published',
+    tags: ['otp', 'auth', 'system-design', 'redis', 'mongodb', 'security'],
+  },
+  {
     slug: 'building-a-notification-service-that-handles-10-million',
     title: 'Building a Notification Service That Can Handle 10 Million Notifications',
     date: '2026-12-05',

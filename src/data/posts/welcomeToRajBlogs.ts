@@ -132,6 +132,7 @@ export const welcomeToRajBlogsPost: Post = {
       type: 'list',
       ordered: true,
       items: [
+        '[Building a Production OTP Login System](/posts/building-a-production-otp-login-system): challenges, HMAC, Redis cooldown, atomic consume, and P0 delivery — with a playground that shows Redis keys and verify races.',
         '[Building a Notification Service That Can Handle 10 Million Notifications](/posts/building-a-notification-service-that-handles-10-million): read this for transactional outbox, priority lanes, chunked fan-out and delivery tracking. Break the playground on purpose.',
         '[We Had 15 Users and Our AI Pipeline Started Falling Apart](/posts/we-had-15-users-and-our-ai-pipeline-started-falling-apart): read this for concurrency limits, fairness and why one big campaign should not block a small one. It has a simulator.',
         '[The 500-User Launch That Melted Our Servers](/posts/streaming-llm-tokens-without-melting-your-servers): read this for streaming, backpressure and cancelling work when the user leaves. It has a simulator.',

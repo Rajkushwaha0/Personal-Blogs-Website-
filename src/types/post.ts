@@ -30,6 +30,10 @@ export type DiagramId =
   | 'notif-outbox-lifecycle'
   | 'notif-priority-lanes'
   | 'notif-failure-matrix'
+  | 'otp-architecture'
+  | 'otp-request-flow'
+  | 'otp-verify-race'
+  | 'otp-redis-keys'
 
 export type DemoId =
   | 'dag-counter'
@@ -43,6 +47,7 @@ export type DemoId =
   | 'lease-expiry'
   | 'permission-revoke'
   | 'notification-pipeline'
+  | 'otp-pipeline'
 
 export type CalloutTone = 'insight' | 'warning' | 'tip'
 

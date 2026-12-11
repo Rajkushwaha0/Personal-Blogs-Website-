@@ -15,6 +15,7 @@ const logging: Loader = () => import('./loggingDiagrams')
 const media: Loader = () => import('./mediaDiagrams')
 const users: Loader = () => import('./usersDiagrams')
 const notif: Loader = () => import('./notificationDiagrams')
+const otp: Loader = () => import('./otpDiagrams')
 
 /** Chunk loader per diagram id — shared chunks load once per session. */
 const diagramChunkById: Record<DiagramId, Loader> = {
@@ -36,6 +37,10 @@ const diagramChunkById: Record<DiagramId, Loader> = {
   'notif-outbox-lifecycle': notif,
   'notif-priority-lanes': notif,
   'notif-failure-matrix': notif,
+  'otp-architecture': otp,
+  'otp-request-flow': otp,
+  'otp-verify-race': otp,
+  'otp-redis-keys': otp,
 }
 
 export const diagramRegistry: Record<DiagramId, LazyExoticComponent<ComponentType>> = {
@@ -57,6 +62,10 @@ export const diagramRegistry: Record<DiagramId, LazyExoticComponent<ComponentTyp
   'notif-outbox-lifecycle': pick(notif, 'NotifOutboxLifecycle'),
   'notif-priority-lanes': pick(notif, 'NotifPriorityLanes'),
   'notif-failure-matrix': pick(notif, 'NotifFailureMatrix'),
+  'otp-architecture': pick(otp, 'OtpArchitecture'),
+  'otp-request-flow': pick(otp, 'OtpRequestFlow'),
+  'otp-verify-race': pick(otp, 'OtpVerifyRace'),
+  'otp-redis-keys': pick(otp, 'OtpRedisKeys'),
 }
 
 /** Warm the JS chunk for a diagram (no React render). Safe across deploys: Vite hashes change. */

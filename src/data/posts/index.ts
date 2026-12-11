@@ -4,7 +4,7 @@ export const postSummaries: PostSummary[] = [
   {
     slug: 'building-a-notification-service-that-handles-10-million',
     title: 'Building a Notification Service That Can Handle 10 Million Notifications',
-    date: '2026-10-12',
+    date: '2026-12-05',
     excerpt:
       'From a sync sendEmail() call to a multi-channel platform: transactional outbox, priority queues, chunked fan-out, retries, and delivery tracking — with a playground you can break.',
     status: 'published',

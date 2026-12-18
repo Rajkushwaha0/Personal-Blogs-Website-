@@ -9,7 +9,7 @@ export const whyGoodLoggingMattersPost: Post = {
   excerpt:
     'A server crashes. Finding the error is easy. Finding which request caused it — and reconstructing the story — is the real observability problem.',
   status: 'published',
-  tags: ['logging', 'observability', 'nodejs', 'grafana', 'system-design'],
+  tags: ['observability', 'system-design', 'architecture'],
   content: [
     {
       type: 'paragraph',

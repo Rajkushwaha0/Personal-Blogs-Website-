@@ -9,7 +9,7 @@ export const fifteenUsersAiPipelinePost: Post = {
   excerpt:
     'How a 186-image campaign forced me to rethink concurrency, fairness, retries, and time-to-first-value.',
   status: 'published',
-  tags: ['ai', 'pipelines', 'architecture', 'system-design', 'redis', 'queues'],
+  tags: ['ai', 'pipelines', 'system-design', 'queues', 'concurrency'],
   content: [
     {
       type: 'paragraph',

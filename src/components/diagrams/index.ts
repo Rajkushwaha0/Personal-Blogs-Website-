@@ -16,6 +16,7 @@ const media: Loader = () => import('./mediaDiagrams')
 const users: Loader = () => import('./usersDiagrams')
 const notif: Loader = () => import('./notificationDiagrams')
 const otp: Loader = () => import('./otpDiagrams')
+const shortener: Loader = () => import('./shortenerDiagrams')
 
 /** Chunk loader per diagram id — shared chunks load once per session. */
 const diagramChunkById: Record<DiagramId, Loader> = {
@@ -41,6 +42,10 @@ const diagramChunkById: Record<DiagramId, Loader> = {
   'otp-request-flow': otp,
   'otp-verify-race': otp,
   'otp-redis-keys': otp,
+  'shortener-hash-collision': shortener,
+  'shortener-create-flow': shortener,
+  'shortener-redirect-flow': shortener,
+  'shortener-architecture': shortener,
 }
 
 export const diagramRegistry: Record<DiagramId, LazyExoticComponent<ComponentType>> = {
@@ -66,6 +71,10 @@ export const diagramRegistry: Record<DiagramId, LazyExoticComponent<ComponentTyp
   'otp-request-flow': pick(otp, 'OtpRequestFlow'),
   'otp-verify-race': pick(otp, 'OtpVerifyRace'),
   'otp-redis-keys': pick(otp, 'OtpRedisKeys'),
+  'shortener-hash-collision': pick(shortener, 'ShortenerHashCollision'),
+  'shortener-create-flow': pick(shortener, 'ShortenerCreateFlow'),
+  'shortener-redirect-flow': pick(shortener, 'ShortenerRedirectFlow'),
+  'shortener-architecture': pick(shortener, 'ShortenerArchitecture'),
 }
 
 /** Warm the JS chunk for a diagram (no React render). Safe across deploys: Vite hashes change. */

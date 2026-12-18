@@ -18,6 +18,7 @@ const demoLoaders: Record<DemoId, DemoLoader> = {
   'permission-revoke': () => import('./PermissionRevokeDemo'),
   'notification-pipeline': () => import('./NotificationPipelineDemo'),
   'otp-pipeline': () => import('./OtpPipelineDemo'),
+  'shortener-lab': () => import('./ShortenerLabDemo'),
 }
 
 export const demoRegistry: Record<DemoId, LazyExoticComponent<ComponentType>> = {
@@ -33,6 +34,7 @@ export const demoRegistry: Record<DemoId, LazyExoticComponent<ComponentType>> = 
   'permission-revoke': lazy(demoLoaders['permission-revoke']),
   'notification-pipeline': lazy(demoLoaders['notification-pipeline']),
   'otp-pipeline': lazy(demoLoaders['otp-pipeline']),
+  'shortener-lab': lazy(demoLoaders['shortener-lab']),
 }
 
 /** Warm a demo JS chunk (no React render). New deploys get new hashed filenames. */

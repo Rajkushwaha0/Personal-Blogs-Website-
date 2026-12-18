@@ -7,7 +7,7 @@ export const productionDagSchedulerPost: Post = {
   excerpt:
     'A PM asks for a simple AI pipeline. It works on day 1. By day 60 the platform is on fire. Follow the failures that force every design decision — from dependency counters to CAS, leases, and the outbox.',
   status: 'published',
-  tags: ['pipelines', 'scheduler', 'architecture', 'system-design'],
+  tags: ['pipelines', 'architecture', 'system-design', 'design-patterns', 'queues'],
   content: [
     {
       type: 'paragraph',

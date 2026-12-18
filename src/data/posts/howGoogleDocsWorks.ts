@@ -9,7 +9,7 @@ export const howGoogleDocsWorksPost: Post = {
   excerpt:
     'Two users edit the same paragraph at the same millisecond. One deletes it, another formats it, and an admin revokes permissions mid-keystroke. Here is how real-time collaborative editors achieve instant responsiveness and consistent convergence without losing data.',
   status: 'published',
-  tags: ['system-design', 'architecture', 'distributed-systems', 'websockets', 'database'],
+  tags: ['system-design', 'architecture', 'distributed-systems', 'realtime'],
   content: [
     {
       type: 'paragraph',

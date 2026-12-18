@@ -7,7 +7,7 @@ export const welcomeToRajBlogsPost: Post = {
   excerpt:
     'I build media, AI and messaging pipelines. This blog is where I write down what broke, why it broke, and what I changed. Start here for a map of the posts.',
   status: 'published',
-  tags: ['meta', 'about'],
+  tags: ['meta'],
   content: [
     {
       type: 'paragraph',
@@ -132,6 +132,7 @@ export const welcomeToRajBlogsPost: Post = {
       type: 'list',
       ordered: true,
       items: [
+        '[Designing a URL Shortener](/posts/designing-a-url-shortener-unique-id-base62): hash + collision and unique ID + Base62 step by step, a two-method lab, then races, multi-tenant, and viral clicks.',
         '[Building a Production OTP Login System](/posts/building-a-production-otp-login-system): challenges, HMAC, Redis cooldown, atomic consume, and P0 delivery — with a playground that shows Redis keys and verify races.',
         '[Building a Notification Service That Can Handle 10 Million Notifications](/posts/building-a-notification-service-that-handles-10-million): read this for transactional outbox, priority lanes, chunked fan-out and delivery tracking. Break the playground on purpose.',
         '[We Had 15 Users and Our AI Pipeline Started Falling Apart](/posts/we-had-15-users-and-our-ai-pipeline-started-falling-apart): read this for concurrency limits, fairness and why one big campaign should not block a small one. It has a simulator.',

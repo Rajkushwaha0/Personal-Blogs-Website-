@@ -7,6 +7,7 @@ import type { PostSummary } from '../types/post'
 import { AUTHOR, SOCIAL_LINKS } from '../data/site'
 import { SocialIcon } from '../components/SocialIcon'
 import { useDebounce } from '../utils/timing'
+import { sortBlogTags } from '../data/posts/tags'
 
 export function HomePage() {
   const [posts, setPosts] = useState<PostSummary[]>([])
@@ -53,7 +54,7 @@ export function HomePage() {
         }
       }
     }
-    return Array.from(tagSet).sort()
+    return sortBlogTags(Array.from(tagSet))
   }, [posts])
 
   // Filter posts based on debounced search and active tag

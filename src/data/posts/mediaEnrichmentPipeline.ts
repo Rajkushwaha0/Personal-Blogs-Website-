@@ -7,7 +7,7 @@ export const mediaEnrichmentPipelinePost: Post = {
     excerpt:
       'Follow one uploaded video through validation, SQS, parallel workers, CDN sync, retries, and deletion — and the failures each stage has to survive.',
     status: 'published',
-    tags: ['media', 'pipelines', 'architecture'],
+    tags: ['media', 'pipelines', 'architecture', 'aws'],
     content: [
       {
         type: 'paragraph',

@@ -7,7 +7,7 @@ export const notificationServicePost: Post = {
   excerpt:
     'From a sync sendEmail() call to a multi-channel platform: transactional outbox, priority queues, chunked fan-out, retries, and delivery tracking — with a playground you can break.',
   status: 'published',
-  tags: ['notifications', 'system-design', 'architecture', 'outbox', 'sqs', 'lambda'],
+  tags: ['system-design', 'architecture', 'queues', 'aws', 'design-patterns'],
   content: [
     {
       type: 'paragraph',

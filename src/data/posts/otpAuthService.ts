@@ -7,7 +7,7 @@ export const otpAuthServicePost: Post = {
   excerpt:
     'From Math.random() + sendEmail() to challenges, attempt limits, LOCKED challenges, Redis cooldown/quotas, HMAC-then-consume, and P0 delivery — with a simple playground that gets the math right.',
   status: 'published',
-  tags: ['otp', 'auth', 'system-design', 'redis', 'mongodb', 'security'],
+  tags: ['system-design', 'auth', 'security', 'caching', 'databases'],
   content: [
     {
       type: 'paragraph',

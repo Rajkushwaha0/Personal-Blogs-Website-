@@ -34,6 +34,10 @@ export type DiagramId =
   | 'otp-request-flow'
   | 'otp-verify-race'
   | 'otp-redis-keys'
+  | 'shortener-hash-collision'
+  | 'shortener-create-flow'
+  | 'shortener-redirect-flow'
+  | 'shortener-architecture'
 
 export type DemoId =
   | 'dag-counter'
@@ -48,6 +52,7 @@ export type DemoId =
   | 'permission-revoke'
   | 'notification-pipeline'
   | 'otp-pipeline'
+  | 'shortener-lab'
 
 export type CalloutTone = 'insight' | 'warning' | 'tip'
 

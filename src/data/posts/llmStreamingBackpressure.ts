@@ -9,7 +9,7 @@ export const llmStreamingBackpressurePost: Post = {
   excerpt:
     'On localhost, our AI chat felt instant. On launch day with 500 users, our server ran out of memory and crashed. A post-mortem of how token streaming works, where it broke, and how we fixed it.',
   status: 'published',
-  tags: ['ai', 'llm', 'streaming', 'nodejs', 'system-design', 'architecture'],
+  tags: ['ai', 'system-design', 'architecture', 'concurrency'],
   content: [
     {
       type: 'paragraph',
